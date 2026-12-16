@@ -1,12 +1,18 @@
 package app.nexyr.extension.gboard;
 
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.Resources;
+import android.inputmethodservice.InputMethodService;
 import android.graphics.RectF;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
+import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
 import java.lang.ref.WeakReference;
@@ -40,6 +46,7 @@ public final class TrackpadShiftSelect {
     static final String TAG = "NexyrShiftSelect";
 
     private static final List<WeakReference<ShiftKeyView>> views = new ArrayList<>();
+    private static WeakReference<InputMethodService> service = new WeakReference<>(null);
 
     /** Pointer id of the finger on Shift, or -1. */
     private static int shiftPointerId = -1;
@@ -56,6 +63,12 @@ public final class TrackpadShiftSelect {
     public static void onKeyboardView(Object keyboard, View keyboardView) {
         try {
             if (!(keyboard instanceof Host) || keyboardView == null) return;
+            for (Context c = keyboardView.getContext(); c instanceof ContextWrapper; c = ((ContextWrapper) c).getBaseContext()) {
+                if (c instanceof InputMethodService) {
+                    service = new WeakReference<>((InputMethodService) c);
+                    break;
+                }
+            }
             View body = keyboardView.findViewWithTag(BODY_TAG);
             if (!(body instanceof FrameLayout)) return;
             FrameLayout frame = (FrameLayout) body;
@@ -87,7 +100,7 @@ public final class TrackpadShiftSelect {
 
     /** Patched at the start of FreeCursorKeyboard's activation (the trackpad opens). */
     public static void onTrackpadOpened(Object keyboard) {
-        Log.d(TAG, "trackpad opened" + (shiftPointerId != -1 ? " (Shift was held)" : ""));
+        Log.d(TAG, "trackpad opened" + (shiftPointerId != -1 ? " (Shift was held)" : "") + ", " + selection());
         releaseShift(false);
         if (keyboard instanceof Host) currentHost = (Host) keyboard;
         // A finger may already be on Shift: pressed on the letters keyboard before the space bar.
@@ -96,7 +109,7 @@ public final class TrackpadShiftSelect {
 
     /** Patched at the start of FreeCursorKeyboard's deactivation (the trackpad closes). */
     public static void onTrackpadClosed() {
-        Log.d(TAG, "trackpad closed");
+        Log.d(TAG, "trackpad closed, " + selection());
         // Gboard ends its selection mode itself when the trackpad closes.
         releaseShift(false);
         adoptPending = false;
@@ -175,15 +188,17 @@ public final class TrackpadShiftSelect {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
                 if (index == shiftIndex) {
+                    int shiftId = shiftPointerId;
                     releaseShift(true);
-                    return others > 0 ? without(event, shiftPointerId, MotionEvent.ACTION_MOVE, -1) : null;
+                    return others > 0 ? without(event, shiftId, MotionEvent.ACTION_MOVE, -1) : null;
                 }
                 return others == 1
                         ? without(event, shiftPointerId, MotionEvent.ACTION_UP, -1)
                         : without(event, shiftPointerId, MotionEvent.ACTION_POINTER_UP, index);
             case MotionEvent.ACTION_CANCEL:
+                int shiftId = shiftPointerId;
                 releaseShift(true);
-                return others > 0 ? without(event, shiftPointerId, MotionEvent.ACTION_CANCEL, -1) : null;
+                return others > 0 ? without(event, shiftId, MotionEvent.ACTION_CANCEL, -1) : null;
             default: // MOVE and the rest
                 return others > 0 ? without(event, shiftPointerId, action, -1) : null;
         }
@@ -238,7 +253,55 @@ public final class TrackpadShiftSelect {
         shiftPointerId = pointerId;
         setViewsPressed(true);
         selectingHost = currentHost;
+        Log.d(TAG, "before selection mode: " + selection());
         if (selectingHost != null) selectingHost.nexyrSetShiftSelecting(true);
+        Log.d(TAG, "selection mode on: anchor " + field(selectingHost, "k") + ", " + selection());
+    }
+
+    /** The editor's real selection, for the logs. */
+    static String selection() {
+        try {
+            InputMethodService ims = service.get();
+            InputConnection ic = ims == null ? null : ims.getCurrentInputConnection();
+            if (ic == null) return "no editor";
+            ExtractedTextRequest request = new ExtractedTextRequest();
+            request.hintMaxChars = 1;
+            ExtractedText text = ic.getExtractedText(request, 0);
+            if (text == null) return "selection unknown";
+            return "selection " + (text.startOffset + text.selectionStart) + ".." + (text.startOffset + text.selectionEnd);
+        } catch (Throwable t) {
+            return "selection error " + t;
+        }
+    }
+
+    private static Object field(Object target, String name) {
+        try {
+            java.lang.reflect.Field f = target.getClass().getField(name);
+            return f.get(target);
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    private static Object call(Object target, String name) {
+        try {
+            return target.getClass().getMethod(name).invoke(target);
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    /**
+     * Patched at the start of Gboard's selection step: while its selection mode is on, each time the
+     * editor's selection changes, Gboard selects from its anchor to the new cursor.
+     */
+    public static void onSelectionStep(Object keyboard, Object state) {
+        try {
+            if (keyboard == null || !Boolean.TRUE.equals(field(keyboard, "j"))) return;
+            Log.d(TAG, "Gboard selection step: anchor " + field(keyboard, "k") + ", Gboard sees "
+                    + (state == null ? "null" : call(state, "b") + ".." + call(state, "a")) + ", editor " + selection());
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void releaseShift(boolean endSelectionMode) {

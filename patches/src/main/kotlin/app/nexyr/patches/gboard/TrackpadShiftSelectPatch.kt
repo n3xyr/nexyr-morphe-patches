@@ -13,6 +13,7 @@ import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
@@ -117,6 +118,18 @@ val trackpadShiftSelectPatch = bytecodePatch(
         noArgVoid.filter { "FREE_CURSOR_SWIPE_DEL" in it.strings() }
             .only("FreeCursorKeyboard deactivation")
             .addInstructions(0, "invoke-static {}, $EXTENSION->onTrackpadClosed()V")
+
+        // Logs each step of Gboard's selection mode: it selects from its anchor to the new cursor.
+        fun isSelectionStep(m: Method) = AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
+            m.parameterTypes.size == 2 && m.parameterTypes[0].toString() == FREE_CURSOR_KEYBOARD &&
+            m.implementation?.instructions?.any {
+                ((it as? ReferenceInstruction)?.reference as? FieldReference)?.let { f ->
+                    f.definingClass == FREE_CURSOR_KEYBOARD && f.type == "Ljava/lang/Integer;"
+                } == true
+            } == true
+        val stepClass = classDefBy { cd -> cd.methods.any(::isSelectionStep) }
+        mutableClassDefBy(stepClass).methods.filter(::isSelectionStep).only("Gboard selection step")
+            .addInstructions(0, "invoke-static/range {p0 .. p1}, $EXTENSION->onSelectionStep(Ljava/lang/Object;Ljava/lang/Object;)V")
 
         // Takes the finger on Shift out of the trackpad's touch events.
         val touchHandlers = mutableClassDefBy(FREE_CURSOR_HANDLER).methods.filter {
