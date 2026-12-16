@@ -4,6 +4,7 @@ import android.content.res.Resources;
 import android.graphics.PointF;
 import android.util.DisplayMetrics;
 import android.view.MotionEvent;
+import android.util.Log;
 import android.view.View;
 
 /**
@@ -47,11 +48,10 @@ public final class TrackpadTuning {
         if (gboardAllows) return true;
         try {
             if (anyKey() == 0 || key == null) return false;
-            if (key.getId() != View.NO_ID) {
-                String name = key.getResources().getResourceEntryName(key.getId());
-                if (name != null && name.contains("shift")) return false;
-            }
-            return true;
+            String name = key.getId() == View.NO_ID ? "no id" : key.getResources().getResourceEntryName(key.getId());
+            boolean shift = name != null && name.contains("shift");
+            Log.d(TrackpadShiftSelect.TAG, "swipe start key " + name + (shift ? ": not a start key" : ""));
+            return !shift;
         } catch (Throwable t) {
             return true;
         }
@@ -89,6 +89,7 @@ public final class TrackpadTuning {
     public static MotionEvent triggerDownEvent(MotionEvent event) {
         try {
             if (event != null && event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+                Log.d(TrackpadShiftSelect.TAG, "swipe trigger: " + TrackpadShiftSelect.describe(event));
                 return onlyPointer(event, event.getActionIndex(), MotionEvent.ACTION_DOWN);
             }
         } catch (Throwable ignored) {

@@ -87,6 +87,7 @@ public final class TrackpadShiftSelect {
 
     /** Patched at the start of FreeCursorKeyboard's activation (the trackpad opens). */
     public static void onTrackpadOpened(Object keyboard) {
+        Log.d(TAG, "trackpad opened" + (shiftPointerId != -1 ? " (Shift was held)" : ""));
         releaseShift(false);
         if (keyboard instanceof Host) currentHost = (Host) keyboard;
         // A finger may already be on Shift: pressed on the letters keyboard before the space bar.
@@ -95,6 +96,7 @@ public final class TrackpadShiftSelect {
 
     /** Patched at the start of FreeCursorKeyboard's deactivation (the trackpad closes). */
     public static void onTrackpadClosed() {
+        Log.d(TAG, "trackpad closed");
         // Gboard ends its selection mode itself when the trackpad closes.
         releaseShift(false);
         adoptPending = false;
@@ -106,10 +108,28 @@ public final class TrackpadShiftSelect {
      */
     public static MotionEvent filterMotionEvent(MotionEvent event) {
         try {
-            return filter(event);
+            int action = event == null ? -1 : event.getActionMasked();
+            boolean logged = action != MotionEvent.ACTION_MOVE;
+            String before = logged ? describe(event) : null;
+            MotionEvent result = filter(event);
+            if (logged) Log.d(TAG, before + " -> " + (result == null ? "dropped" : describe(result))
+                    + ", Shift finger " + shiftPointerId);
+            return result;
         } catch (Throwable t) {
+            Log.e(TAG, "filter failed", t);
             return event;
         }
+    }
+
+    static String describe(MotionEvent event) {
+        if (event == null) return "null";
+        StringBuilder text = new StringBuilder(MotionEvent.actionToString(event.getActionMasked()))
+                .append('@').append(event.getActionIndex());
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            text.append(" [").append(event.getPointerId(i)).append(' ')
+                    .append(Math.round(event.getRawX(i))).append(',').append(Math.round(event.getRawY(i))).append(']');
+        }
+        return text.toString();
     }
 
     private static MotionEvent filter(MotionEvent event) {
@@ -198,13 +218,23 @@ public final class TrackpadShiftSelect {
             }
             if (onShift && (found == -1 || x < event.getRawX(found))) found = i;
         }
-        Log.d(TAG, "trackpad opened with " + count + " fingers, Shift " + (found == -1 ? "not held"
+        if (found == -1) {
+            // Not where the letters keyboard's Shift was seen: a finger on the left, above the other one.
+            for (int i = 0; i < count; i++) {
+                if (pointerChange && i == index) continue;
+                float x = event.getRawX(i);
+                if (x < metrics.widthPixels * 0.3f && event.getRawY(i) < lowest - 20 * metrics.density
+                        && (found == -1 || x < event.getRawX(found))) found = i;
+            }
+        }
+        Log.d(TAG, describe(event) + ": " + count + " fingers, Shift " + (found == -1 ? "not held"
                 : "held at " + event.getRawX(found) + "," + event.getRawY(found))
                 + (shift != null ? " (letters Shift " + shift + ")" : " (letters Shift not known yet)"));
         if (found != -1) pressShift(event.getPointerId(found));
     }
 
     private static void pressShift(int pointerId) {
+        Log.d(TAG, "Shift pressed by finger " + pointerId + (currentHost == null ? ", no trackpad keyboard" : ""));
         shiftPointerId = pointerId;
         setViewsPressed(true);
         selectingHost = currentHost;
@@ -213,6 +243,7 @@ public final class TrackpadShiftSelect {
 
     private static void releaseShift(boolean endSelectionMode) {
         if (shiftPointerId == -1) return;
+        Log.d(TAG, "Shift released" + (endSelectionMode ? "" : " (trackpad reset)"));
         shiftPointerId = -1;
         setViewsPressed(false);
         Host host = selectingHost;
