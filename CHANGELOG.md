@@ -1,3 +1,9 @@
+## [1.3.1](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.0...v1.3.1) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* Find a held Shift more leniently, and log touches ([7cd5867](https://github.com/n3xyr/nexyr-morphe-patches/commit/7cd586709169d5360918bae727b91b86a450a515))
+
 ## [1.3.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.2.2...v1.3.0) (2026-12-16)
 
 ### ✨ New Features
