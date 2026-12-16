@@ -34,6 +34,7 @@ final class ShiftKeyView extends View {
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF key = new RectF();
     private final RectF hit = new RectF();
+    private final RectF drawn = new RectF();
     private final Path arrow = new Path();
     private final int[] location = new int[2];
     private final int[] otherLocation = new int[2];
@@ -143,14 +144,18 @@ final class ShiftKeyView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (key.width() <= 0 || key.height() <= 0) return;
+        // The letters keyboard's Shift can reach past the trackpad's margin: draw the part inside.
+        float gap = 3f * density;
+        drawn.set(Math.max(key.left, gap), Math.max(key.top, gap),
+                Math.min(key.right, getWidth() - gap), Math.min(key.bottom, getHeight() - gap));
+        if (drawn.width() <= 0 || drawn.height() <= 0) return;
         float radius = 8f * density;
-        canvas.drawRoundRect(key, radius, radius, keyPaint);
+        canvas.drawRoundRect(drawn, radius, radius, keyPaint);
 
         // Shift arrow: a triangle head on a square stem.
-        float size = Math.min(key.width(), key.height()) * 0.42f;
-        float cx = key.centerX();
-        float top = key.centerY() - size / 2f;
+        float size = Math.min(drawn.width(), drawn.height()) * 0.42f;
+        float cx = drawn.centerX();
+        float top = drawn.centerY() - size / 2f;
         float headBottom = top + size * 0.55f;
         float stem = size * 0.22f;
         float bottom = top + size;

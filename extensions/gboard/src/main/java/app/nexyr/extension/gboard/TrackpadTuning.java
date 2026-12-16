@@ -1,8 +1,14 @@
 package app.nexyr.extension.gboard;
 
+import android.content.res.Resources;
+import android.graphics.PointF;
+import android.util.DisplayMetrics;
+import android.view.MotionEvent;
+
 /**
- * Trackpad sensitivity: changes the defaults of Gboard's trackpad flags as Gboard defines them.
- * The patch replaces speedPercent and startPercent with the values picked in its options.
+ * Trackpad sensitivity: changes the defaults of Gboard's trackpad flags as Gboard defines them, and
+ * opens the trackpad from a swipe by distance instead of time. The patch replaces the *Percent and
+ * activationDistanceMm methods with the values picked in its options.
  */
 @SuppressWarnings("unused")
 public final class TrackpadTuning {
@@ -14,9 +20,17 @@ public final class TrackpadTuning {
         return 100;
     }
 
-    /** Finger travel before the cursor starts moving and before a swipe opens the trackpad, in percent of Gboard's. */
+    /** Finger travel before the cursor starts moving, in percent of Gboard's. */
     private static int startPercent() {
         return 100;
+    }
+
+    /**
+     * Finger travel, in mm, that opens the trackpad from a swipe on the space bar (or delete, arrows),
+     * with no waiting time. 0: Gboard's own rule (keep moving for about 150 ms).
+     */
+    private static int activationDistanceMm() {
+        return 0;
     }
 
     /** Patched at the start of Gboard's factory for double flags. */
@@ -38,9 +52,28 @@ public final class TrackpadTuning {
 
     /** Patched at the start of Gboard's factory for long flags. */
     public static long longFlag(String name, long value) {
-        if ("free_cursor_trigger_maintenance_duration_millisec".equals(name)) {
-            return value * startPercent() / 100;
+        if (name == null || !name.startsWith("free_cursor_trigger_maintenance_duration")) return value;
+        // The swipe's waiting time (base, extra per recent tap, extra cap): none when distance decides.
+        return activationDistanceMm() > 0 ? 0 : value;
+    }
+
+    /**
+     * Patched at the start of the swipe trigger's touch handling: true while the finger, since it
+     * went down at start, has not gone the activation distance (the trigger then waits).
+     */
+    public static boolean swipeTooShort(PointF start, MotionEvent event) {
+        try {
+            int mm = activationDistanceMm();
+            if (mm <= 0 || start == null || event == null) return false;
+            if (event.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
+            int index = event.getActionIndex();
+            float dx = event.getX(index) - start.x;
+            float dy = event.getY(index) - start.y;
+            DisplayMetrics metrics = Resources.getSystem().getDisplayMetrics();
+            float pxPerMm = (metrics.xdpi > 0 ? metrics.xdpi : metrics.densityDpi) / 25.4f;
+            return Math.hypot(dx, dy) < mm * pxPerMm;
+        } catch (Throwable t) {
+            return false;
         }
-        return value;
     }
 }
