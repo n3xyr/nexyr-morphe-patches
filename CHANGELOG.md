@@ -1,3 +1,9 @@
+## [1.1.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.0.0...v1.1.0) (2026-12-16)
+
+### ✨ New Features
+
+* Shift held before the trackpad opens, trackpad sensitivity options ([bb119dd](https://github.com/n3xyr/nexyr-morphe-patches/commit/bb119dd4296c4291b22b342592e616a2ffe59f21))
+
 ## 1.0.0 (2026-12-16)
 
 ### ✨ New Features
