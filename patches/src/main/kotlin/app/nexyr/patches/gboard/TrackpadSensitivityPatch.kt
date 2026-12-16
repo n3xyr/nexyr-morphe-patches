@@ -28,7 +28,8 @@ private const val LONG_FLAG = "free_cursor_trigger_maintenance_duration_millisec
 val trackpadSensitivityPatch = bytecodePatch(
     name = "Trackpad sensitivity",
     description = "Changes how fast the cursor trackpad moves the cursor, how far the finger goes before the cursor " +
-        "starts moving, and opens the trackpad from a swipe after a set distance instead of a delay, from any key.",
+        "starts moving, and opens the trackpad from a swipe after a set distance instead of a delay, from any key " +
+        "(this one stops glide typing: see its option).",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
@@ -56,7 +57,9 @@ val trackpadSensitivityPatch = bytecodePatch(
         default = true,
         title = "Start from any key",
         description = "A swipe that starts on any key but Shift opens the trackpad, not only one on the space bar, " +
-            "the arrows or delete. Glide typing then no longer starts from a swipe.",
+            "the arrows or delete.\n\n" +
+            "⚠ Warning: with this on, glide typing (writing words by sliding the finger over the letters) " +
+            "no longer works: the slide opens the trackpad instead.",
     )
 
     execute {
