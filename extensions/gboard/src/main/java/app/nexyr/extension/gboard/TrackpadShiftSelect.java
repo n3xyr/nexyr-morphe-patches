@@ -117,10 +117,11 @@ public final class TrackpadShiftSelect {
         int action = event.getActionMasked();
         int index = event.getActionIndex();
 
-        if (adoptPending) {
-            // The first event the open trackpad gets: it has every finger down, Shift's included.
+        if (adoptPending && event.getPointerCount() > 1) {
+            // The first event of the open trackpad with more than one finger: Shift's, if held, is
+            // in it. (Opened by a swipe, the trackpad first gets the space bar finger alone.)
             adoptPending = false;
-            if (shiftPointerId == -1 && event.getPointerCount() > 1) adoptHeldShift(event, action, index);
+            if (shiftPointerId == -1) adoptHeldShift(event, action, index);
         }
 
         if (shiftPointerId == -1) {
