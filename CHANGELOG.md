@@ -1,3 +1,9 @@
+## [1.2.2](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* Recognize Shift held when the trackpad opens by a swipe ([5870ef5](https://github.com/n3xyr/nexyr-morphe-patches/commit/5870ef5c3fe03450c7c928494110d0d375b8e63a))
+
 ## [1.2.1](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-16)
 
 ### 🐛 Bug Fixes
