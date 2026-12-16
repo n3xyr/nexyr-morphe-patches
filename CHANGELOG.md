@@ -1,3 +1,9 @@
+## [1.2.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-16)
+
+### ✨ New Features
+
+* Open the trackpad from a swipe by distance, not delay ([04b2618](https://github.com/n3xyr/nexyr-morphe-patches/commit/04b2618243cb93c9fda463ba6e28548d1f4c6bfc))
+
 ## [1.1.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.0.0...v1.1.0) (2026-12-16)
 
 ### ✨ New Features
