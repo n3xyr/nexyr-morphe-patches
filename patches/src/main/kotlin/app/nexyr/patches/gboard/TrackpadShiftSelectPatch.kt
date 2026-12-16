@@ -111,7 +111,7 @@ val trackpadShiftSelectPatch = bytecodePatch(
             it.returnType == "V" && it.parameterTypes.map(CharSequence::toString) ==
                 listOf("Landroid/view/inputmethod/EditorInfo;", "Ljava/lang/Object;")
         }.only("FreeCursorKeyboard activation")
-            .addInstructions(0, "invoke-static {}, $EXTENSION->onTrackpadOpened()V")
+            .addInstructions(0, "invoke-static/range {p0 .. p0}, $EXTENSION->onTrackpadOpened(Ljava/lang/Object;)V")
 
         // Forgets the finger on Shift when the trackpad closes.
         noArgVoid.filter { "FREE_CURSOR_SWIPE_DEL" in it.strings() }

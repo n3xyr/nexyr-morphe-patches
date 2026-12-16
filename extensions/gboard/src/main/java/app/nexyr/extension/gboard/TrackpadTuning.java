@@ -58,6 +58,59 @@ public final class TrackpadTuning {
     }
 
     /**
+     * Patched at the start of the swipe trigger's idle state. Gboard arms the trigger only for the
+     * first finger down (ACTION_DOWN); a finger that lands on the space bar while another one already
+     * holds Shift comes as ACTION_POINTER_DOWN: it gets the same, as a DOWN of that finger alone.
+     */
+    public static MotionEvent triggerDownEvent(MotionEvent event) {
+        try {
+            if (event != null && event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+                return onlyPointer(event, event.getActionIndex(), MotionEvent.ACTION_DOWN);
+            }
+        } catch (Throwable ignored) {
+        }
+        return event;
+    }
+
+    /**
+     * Patched at the start of the armed swipe trigger. It reads the finger it follows at the
+     * action index, which is that finger only when it is alone: with another finger down, it gets
+     * the event of its finger alone.
+     */
+    public static MotionEvent triggerEvent(MotionEvent event, int pointerId) {
+        try {
+            if (event == null || event.getPointerCount() < 2) return event;
+            int index = event.findPointerIndex(pointerId);
+            if (index < 0) return event;
+            int action = event.getActionMasked();
+            boolean ownAction = event.getActionIndex() == index;
+            int single;
+            if (action == MotionEvent.ACTION_CANCEL) {
+                single = MotionEvent.ACTION_CANCEL;
+            } else if (ownAction && (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP)) {
+                single = MotionEvent.ACTION_UP;
+            } else if (ownAction && (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_DOWN)) {
+                single = MotionEvent.ACTION_DOWN;
+            } else {
+                single = MotionEvent.ACTION_MOVE;
+            }
+            return onlyPointer(event, index, single);
+        } catch (Throwable t) {
+            return event;
+        }
+    }
+
+    private static MotionEvent onlyPointer(MotionEvent event, int index, int action) {
+        MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties()};
+        MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
+        event.getPointerProperties(index, props[0]);
+        event.getPointerCoords(index, coords[0]);
+        return MotionEvent.obtain(event.getDownTime(), event.getEventTime(), action, 1, props, coords,
+                event.getMetaState(), event.getButtonState(), event.getXPrecision(), event.getYPrecision(),
+                event.getDeviceId(), event.getEdgeFlags(), event.getSource(), event.getFlags());
+    }
+
+    /**
      * Patched at the start of the swipe trigger's touch handling: true while the finger, since it
      * went down at start, has not gone the activation distance (the trigger then waits).
      */

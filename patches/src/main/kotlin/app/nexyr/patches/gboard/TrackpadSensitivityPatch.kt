@@ -7,7 +7,9 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intSliderOption
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val TUNING = "Lapp/nexyr/extension/gboard/TrackpadTuning;"
@@ -100,33 +102,73 @@ val trackpadSensitivityPatch = bytecodePatch(
         setPercent("startPercent", start.value ?: 100)
         setPercent("activationDistanceMm", activation.value ?: 0)
 
-        // The swipe trigger, once a finger is down on the space bar: waits until the finger went the distance.
-        val triggerState = classDefBy { cd ->
+        // The swipe trigger (opens the trackpad from a swipe on the space bar, delete or arrows) has two
+        // states: idle until a finger goes down on one of those keys, then armed for that finger.
+        fun touchHandler(type: String) = mutableClassDefBy(type).methods.filter {
+            it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;") &&
+                it.returnType.startsWith("L") && it.implementation != null
+        }.let { if (it.size != 1) throw PatchException("Swipe trigger $type: ${it.size} touch handlers") else it[0] }
+
+        val armed = classDefBy { cd ->
             cd.methods.any { m ->
                 m.name == "<init>" && m.parameterTypes.map(CharSequence::toString).let {
                     it.firstOrNull() == TRIGGER_HANDLER && POINT_F in it
                 }
             }
         }
-        val startField = triggerState.fields.singleOrNull { it.type == POINT_F }
+        val idle = classDefBy { cd ->
+            cd.methods.any { m ->
+                m.name == "<init>" && m.parameterTypes.map(CharSequence::toString) == listOf(TRIGGER_HANDLER)
+            } && cd.methods.any { m ->
+                m.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;") &&
+                    m.implementation?.instructions?.any {
+                        it.opcode == Opcode.NEW_INSTANCE &&
+                            ((it as ReferenceInstruction).reference as TypeReference).type == armed.type
+                    } == true
+            }
+        }
+
+        // Idle: a finger landing on the space bar while another one holds Shift arms it too.
+        touchHandler(idle.type).addInstructions(
+            0,
+            """
+                move-object/from16 v0, p1
+                invoke-static {v0}, $TUNING->triggerDownEvent(Landroid/view/MotionEvent;)Landroid/view/MotionEvent;
+                move-result-object v0
+                move-object/from16 p1, v0
+            """,
+        )
+
+        // Armed: follows its finger alone, and opens the trackpad once that finger went the distance.
+        val startField = armed.fields.singleOrNull { it.type == POINT_F }
             ?: throw PatchException("Swipe trigger: start point not found")
-        mutableClassDefBy(triggerState).methods.filter {
-            it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;") &&
-                it.returnType.startsWith("L") && it.implementation != null
-        }.let { if (it.size != 1) throw PatchException("Swipe trigger: ${it.size} touch handlers") else it[0] }
-            .addInstructions(
-                0,
-                """
-                    move-object/from16 v1, p0
-                    iget-object v0, v1, ${triggerState.type}->${startField.name}:$POINT_F
-                    move-object/from16 v1, p1
-                    invoke-static {v0, v1}, $TUNING->swipeTooShort(${POINT_F}Landroid/view/MotionEvent;)Z
-                    move-result v0
-                    if-eqz v0, :far_enough
-                    return-object p0
-                    :far_enough
-                    nop
-                """,
-            )
+        val armedHandler = touchHandler(armed.type)
+        val armedInstructions = armedHandler.implementation!!.instructions.toList()
+        val getPointerId = armedInstructions.indexOfFirst {
+            it.opcode == Opcode.INVOKE_VIRTUAL &&
+                ((it as ReferenceInstruction).reference as MethodReference).name == "getPointerId"
+        }
+        val pointerField = armedInstructions.drop(getPointerId + 1).firstOrNull { it.opcode == Opcode.IGET }
+            ?.let { (it as ReferenceInstruction).reference as FieldReference }
+            ?.takeIf { getPointerId >= 0 && it.type == "I" && it.definingClass == armed.type }
+            ?: throw PatchException("Swipe trigger: pointer id not found")
+        armedHandler.addInstructions(
+            0,
+            """
+                move-object/from16 v1, p0
+                iget v2, v1, ${armed.type}->${pointerField.name}:I
+                move-object/from16 v0, p1
+                invoke-static {v0, v2}, $TUNING->triggerEvent(Landroid/view/MotionEvent;I)Landroid/view/MotionEvent;
+                move-result-object v0
+                move-object/from16 p1, v0
+                iget-object v2, v1, ${armed.type}->${startField.name}:$POINT_F
+                invoke-static {v2, v0}, $TUNING->swipeTooShort(${POINT_F}Landroid/view/MotionEvent;)Z
+                move-result v2
+                if-eqz v2, :far_enough
+                return-object p0
+                :far_enough
+                nop
+            """,
+        )
     }
 }

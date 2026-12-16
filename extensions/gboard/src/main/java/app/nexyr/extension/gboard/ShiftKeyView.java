@@ -20,14 +20,15 @@ import android.view.ViewGroup;
  * half keys wide.
  */
 final class ShiftKeyView extends View {
-    private static final String TAG = "NexyrShiftSelect";
+    private static final String TAG = TrackpadShiftSelect.TAG;
     private static final float ROWS = 4f;
     private static final float KEYS_PER_ROW = 10f;
     private static final float WIDTH_IN_KEYS = 1.5f;
     /** A finger already on Shift when the trackpad opens may be this much of a key off. */
     private static final float LENIENT_MARGIN = 0.35f;
 
-    TrackpadShiftSelect.Host host;
+    /** Where the letters keyboard's Shift was last seen, on the screen. */
+    private static volatile RectF lastShiftOnScreen;
 
     private final float density;
     private final Paint keyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -41,9 +42,8 @@ final class ShiftKeyView extends View {
     private int color = Color.WHITE;
     private boolean shiftPressed;
 
-    ShiftKeyView(Context context, TrackpadShiftSelect.Host host) {
+    ShiftKeyView(Context context) {
         super(context);
-        this.host = host;
         density = context.getResources().getDisplayMetrics().density;
         setClickable(false);
         setFocusable(false);
@@ -78,10 +78,16 @@ final class ShiftKeyView extends View {
         return hit.contains(x, y);
     }
 
+    static RectF lastShiftOnScreen() {
+        return lastShiftOnScreen;
+    }
+
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         computeKey();
+        // Shift may have gone down before this key was laid out.
+        setShiftPressed(TrackpadShiftSelect.isShiftHeld());
     }
 
     private void updatePaints() {
@@ -123,6 +129,8 @@ final class ShiftKeyView extends View {
                 return false;
             }
             key.set(real);
+            lastShiftOnScreen = new RectF(otherLocation[0], otherLocation[1],
+                    otherLocation[0] + real.width(), otherLocation[1] + real.height());
             Log.d(TAG, "Shift placed on the letters Shift: " + real);
             return true;
         } catch (Throwable t) {

@@ -1,5 +1,9 @@
 package app.nexyr.extension.gboard;
 
+import android.content.res.Resources;
+import android.graphics.RectF;
+import android.util.DisplayMetrics;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -33,12 +37,15 @@ public final class TrackpadShiftSelect {
     /** Tag of the trackpad body's background FrameLayout (the header's tags end in ".pseudo-header"). */
     private static final String BODY_TAG = ".keyboard-free-cursor-bg";
     private static final String LABEL_TAG = ".keyboard-free-cursor-label";
+    static final String TAG = "NexyrShiftSelect";
 
     private static final List<WeakReference<ShiftKeyView>> views = new ArrayList<>();
 
     /** Pointer id of the finger on Shift, or -1. */
     private static int shiftPointerId = -1;
-    private static ShiftKeyView activeView;
+    /** The trackpad keyboard that is open, and the one whose selection mode Shift turned on. */
+    private static Host currentHost;
+    private static Host selectingHost;
     /** The trackpad just opened: a finger already down may be on Shift. */
     private static boolean adoptPending;
 
@@ -55,11 +62,10 @@ public final class TrackpadShiftSelect {
             for (int i = 0; i < frame.getChildCount(); i++) {
                 View child = frame.getChildAt(i);
                 if (child instanceof ShiftKeyView) {
-                    ((ShiftKeyView) child).host = (Host) keyboard;
                     return;
                 }
             }
-            ShiftKeyView shift = new ShiftKeyView(frame.getContext(), (Host) keyboard);
+            ShiftKeyView shift = new ShiftKeyView(frame.getContext());
             View label = keyboardView.findViewWithTag(LABEL_TAG);
             if (label instanceof android.widget.TextView) {
                 shift.setColor(((android.widget.TextView) label).getCurrentTextColor());
@@ -74,9 +80,15 @@ public final class TrackpadShiftSelect {
         }
     }
 
+    /** Whether a finger holds Shift on the trackpad (for a Shift key laid out after it went down). */
+    static boolean isShiftHeld() {
+        return shiftPointerId != -1;
+    }
+
     /** Patched at the start of FreeCursorKeyboard's activation (the trackpad opens). */
-    public static void onTrackpadOpened() {
+    public static void onTrackpadOpened(Object keyboard) {
         releaseShift(false);
+        if (keyboard instanceof Host) currentHost = (Host) keyboard;
         // A finger may already be on Shift: pressed on the letters keyboard before the space bar.
         adoptPending = true;
     }
@@ -105,15 +117,17 @@ public final class TrackpadShiftSelect {
         int action = event.getActionMasked();
         int index = event.getActionIndex();
 
-        if (shiftPointerId == -1 && adoptPending && event.getPointerCount() > 1) {
-            adoptHeldShift(event, action, index);
+        if (adoptPending) {
+            // The first event the open trackpad gets: it has every finger down, Shift's included.
+            adoptPending = false;
+            if (shiftPointerId == -1 && event.getPointerCount() > 1) adoptHeldShift(event, action, index);
         }
 
         if (shiftPointerId == -1) {
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
                 ShiftKeyView view = visibleViewAt(event.getRawX(index), event.getRawY(index), false);
                 if (view != null) {
-                    pressShift(view, event.getPointerId(index));
+                    pressShift(event.getPointerId(index));
                     // The Shift finger going down is not a trackpad event.
                     return event.getPointerCount() > 1 ? without(event, shiftPointerId, MotionEvent.ACTION_MOVE, -1) : null;
                 }
@@ -156,44 +170,61 @@ public final class TrackpadShiftSelect {
 
     /**
      * Shift held down on the letters keyboard before the trackpad opened: that finger is already in
-     * the trackpad's touch events, without a DOWN of its own. Looked for once the Shift key is laid out.
+     * the trackpad's first touch event, without a DOWN of its own. It has to be found in that very
+     * event, before the trackpad sees it (a finger at the screen's edge makes the trackpad scroll),
+     * so before the trackpad's own Shift key is laid out: by where the letters keyboard's Shift was,
+     * or else as a finger on the left side, above the finger on the space bar.
      */
     private static void adoptHeldShift(MotionEvent event, int action, int index) {
-        boolean ready = false;
-        synchronized (views) {
-            for (WeakReference<ShiftKeyView> ref : views) {
-                ShiftKeyView view = ref.get();
-                if (view != null && view.isAttachedToWindow() && view.isShown() && view.getWidth() > 0) ready = true;
-            }
-        }
-        if (!ready) return; // Try again with the next event.
-        adoptPending = false;
         boolean pointerChange = action != MotionEvent.ACTION_MOVE;
-        for (int i = 0; i < event.getPointerCount(); i++) {
+        RectF shift = ShiftKeyView.lastShiftOnScreen();
+        int count = event.getPointerCount();
+        float lowest = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < count; i++) lowest = Math.max(lowest, event.getRawY(i));
+        DisplayMetrics metrics = Resources.getSystem().getDisplayMetrics();
+        int found = -1;
+        for (int i = 0; i < count; i++) {
             if (pointerChange && i == index) continue;
-            ShiftKeyView view = visibleViewAt(event.getRawX(i), event.getRawY(i), true);
-            if (view != null) {
-                pressShift(view, event.getPointerId(i));
-                return;
+            float x = event.getRawX(i);
+            float y = event.getRawY(i);
+            boolean onShift;
+            if (shift != null) {
+                RectF near = new RectF(shift);
+                near.inset(-shift.width() * 0.35f, -shift.height() * 0.35f);
+                onShift = near.contains(x, y);
+            } else {
+                onShift = x < metrics.widthPixels * 0.3f && y < lowest - 20 * metrics.density;
             }
+            if (onShift && (found == -1 || x < event.getRawX(found))) found = i;
         }
+        Log.d(TAG, "trackpad opened with " + count + " fingers, Shift " + (found == -1 ? "not held"
+                : "held at " + event.getRawX(found) + "," + event.getRawY(found))
+                + (shift != null ? " (letters Shift " + shift + ")" : " (letters Shift not known yet)"));
+        if (found != -1) pressShift(event.getPointerId(found));
     }
 
-    private static void pressShift(ShiftKeyView view, int pointerId) {
+    private static void pressShift(int pointerId) {
         shiftPointerId = pointerId;
-        activeView = view;
-        view.setShiftPressed(true);
-        if (view.host != null) view.host.nexyrSetShiftSelecting(true);
+        setViewsPressed(true);
+        selectingHost = currentHost;
+        if (selectingHost != null) selectingHost.nexyrSetShiftSelecting(true);
     }
 
     private static void releaseShift(boolean endSelectionMode) {
-        ShiftKeyView view = activeView;
-        activeView = null;
         if (shiftPointerId == -1) return;
         shiftPointerId = -1;
-        if (view != null) {
-            view.setShiftPressed(false);
-            if (endSelectionMode && view.host != null) view.host.nexyrSetShiftSelecting(false);
+        setViewsPressed(false);
+        Host host = selectingHost;
+        selectingHost = null;
+        if (endSelectionMode && host != null) host.nexyrSetShiftSelecting(false);
+    }
+
+    private static void setViewsPressed(boolean pressed) {
+        synchronized (views) {
+            for (WeakReference<ShiftKeyView> ref : views) {
+                ShiftKeyView view = ref.get();
+                if (view != null) view.setShiftPressed(pressed);
+            }
         }
     }
 
