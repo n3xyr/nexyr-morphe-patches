@@ -1,3 +1,9 @@
+## [1.3.4](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.3...v1.3.4) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* Keep screen coordinates when taking Shift out of touches ([9b69116](https://github.com/n3xyr/nexyr-morphe-patches/commit/9b69116fb705350a40f6baed9218649c7fede8b6))
+
 ## [1.3.3](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.2...v1.3.3) (2026-12-16)
 
 ### 🐛 Bug Fixes
