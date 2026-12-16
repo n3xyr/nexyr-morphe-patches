@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.4...v1.4.0) (2026-12-16)
+
+### ✨ New Features
+
+* Trackpad acceleration option, and no Shift tap after closing ([1cde5e4](https://github.com/n3xyr/nexyr-morphe-patches/commit/1cde5e442a7a943a1dd1200ea79bb6085e7428f4))
+
 ## [1.3.4](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.3...v1.3.4) (2026-12-16)
 
 ### 🐛 Bug Fixes
