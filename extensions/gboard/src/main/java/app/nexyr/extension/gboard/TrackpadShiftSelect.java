@@ -39,6 +39,8 @@ public final class TrackpadShiftSelect {
     /** Pointer id of the finger on Shift, or -1. */
     private static int shiftPointerId = -1;
     private static ShiftKeyView activeView;
+    /** The trackpad just opened: a finger already down may be on Shift. */
+    private static boolean adoptPending;
 
     private TrackpadShiftSelect() {
     }
@@ -72,10 +74,18 @@ public final class TrackpadShiftSelect {
         }
     }
 
+    /** Patched at the start of FreeCursorKeyboard's activation (the trackpad opens). */
+    public static void onTrackpadOpened() {
+        releaseShift(false);
+        // A finger may already be on Shift: pressed on the letters keyboard before the space bar.
+        adoptPending = true;
+    }
+
     /** Patched at the start of FreeCursorKeyboard's deactivation (the trackpad closes). */
     public static void onTrackpadClosed() {
         // Gboard ends its selection mode itself when the trackpad closes.
         releaseShift(false);
+        adoptPending = false;
     }
 
     /**
@@ -95,14 +105,15 @@ public final class TrackpadShiftSelect {
         int action = event.getActionMasked();
         int index = event.getActionIndex();
 
+        if (shiftPointerId == -1 && adoptPending && event.getPointerCount() > 1) {
+            adoptHeldShift(event, action, index);
+        }
+
         if (shiftPointerId == -1) {
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-                ShiftKeyView view = visibleViewAt(event.getRawX(index), event.getRawY(index));
+                ShiftKeyView view = visibleViewAt(event.getRawX(index), event.getRawY(index), false);
                 if (view != null) {
-                    shiftPointerId = event.getPointerId(index);
-                    activeView = view;
-                    view.setShiftPressed(true);
-                    if (view.host != null) view.host.nexyrSetShiftSelecting(true);
+                    pressShift(view, event.getPointerId(index));
                     // The Shift finger going down is not a trackpad event.
                     return event.getPointerCount() > 1 ? without(event, shiftPointerId, MotionEvent.ACTION_MOVE, -1) : null;
                 }
@@ -143,6 +154,38 @@ public final class TrackpadShiftSelect {
         }
     }
 
+    /**
+     * Shift held down on the letters keyboard before the trackpad opened: that finger is already in
+     * the trackpad's touch events, without a DOWN of its own. Looked for once the Shift key is laid out.
+     */
+    private static void adoptHeldShift(MotionEvent event, int action, int index) {
+        boolean ready = false;
+        synchronized (views) {
+            for (WeakReference<ShiftKeyView> ref : views) {
+                ShiftKeyView view = ref.get();
+                if (view != null && view.isAttachedToWindow() && view.isShown() && view.getWidth() > 0) ready = true;
+            }
+        }
+        if (!ready) return; // Try again with the next event.
+        adoptPending = false;
+        boolean pointerChange = action != MotionEvent.ACTION_MOVE;
+        for (int i = 0; i < event.getPointerCount(); i++) {
+            if (pointerChange && i == index) continue;
+            ShiftKeyView view = visibleViewAt(event.getRawX(i), event.getRawY(i), true);
+            if (view != null) {
+                pressShift(view, event.getPointerId(i));
+                return;
+            }
+        }
+    }
+
+    private static void pressShift(ShiftKeyView view, int pointerId) {
+        shiftPointerId = pointerId;
+        activeView = view;
+        view.setShiftPressed(true);
+        if (view.host != null) view.host.nexyrSetShiftSelecting(true);
+    }
+
     private static void releaseShift(boolean endSelectionMode) {
         ShiftKeyView view = activeView;
         activeView = null;
@@ -154,7 +197,7 @@ public final class TrackpadShiftSelect {
         }
     }
 
-    private static ShiftKeyView visibleViewAt(float rawX, float rawY) {
+    private static ShiftKeyView visibleViewAt(float rawX, float rawY, boolean lenient) {
         synchronized (views) {
             Iterator<WeakReference<ShiftKeyView>> it = views.iterator();
             while (it.hasNext()) {
@@ -163,7 +206,7 @@ public final class TrackpadShiftSelect {
                     it.remove();
                     continue;
                 }
-                if (view.isAttachedToWindow() && view.isShown() && view.contains(rawX, rawY)) return view;
+                if (view.isAttachedToWindow() && view.isShown() && view.contains(rawX, rawY, lenient)) return view;
             }
         }
         return null;

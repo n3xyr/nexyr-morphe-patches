@@ -42,6 +42,11 @@ private fun Method.strings() = implementation?.instructions
 private fun <T> List<T>.only(what: String): T =
     singleOrNull() ?: throw PatchException("$what: found ${size} matches instead of 1")
 
+/** Adds the extension classes once, for every patch here that needs them. */
+internal val gboardExtensionPatch = bytecodePatch {
+    extendWith("extensions/gboard.mpe")
+}
+
 @Suppress("unused")
 val trackpadShiftSelectPatch = bytecodePatch(
     name = "Trackpad Shift selection",
@@ -52,7 +57,7 @@ val trackpadShiftSelectPatch = bytecodePatch(
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 
-    extendWith("extensions/gboard.mpe")
+    dependsOn(gboardExtensionPatch)
 
     execute {
         val keyboard = mutableClassDefBy(FREE_CURSOR_KEYBOARD)
@@ -100,6 +105,13 @@ val trackpadShiftSelectPatch = bytecodePatch(
             0,
             "invoke-static/range {p0 .. p1}, $EXTENSION->onKeyboardView(Ljava/lang/Object;Landroid/view/View;)V",
         )
+
+        // Looks for a finger already on Shift when the trackpad opens.
+        keyboard.methods.filter {
+            it.returnType == "V" && it.parameterTypes.map(CharSequence::toString) ==
+                listOf("Landroid/view/inputmethod/EditorInfo;", "Ljava/lang/Object;")
+        }.only("FreeCursorKeyboard activation")
+            .addInstructions(0, "invoke-static {}, $EXTENSION->onTrackpadOpened()V")
 
         // Forgets the finger on Shift when the trackpad closes.
         noArgVoid.filter { "FREE_CURSOR_SWIPE_DEL" in it.strings() }

@@ -6,17 +6,26 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 
 /**
- * The Shift key drawn over Gboard's trackpad, where Shift sits on the letters keyboard: left end
- * of the third of four rows, one and a half keys wide. It covers the whole trackpad but only draws
- * the key, and never takes touches: TrackpadShiftSelect reads them from the trackpad's own handler.
+ * The Shift key drawn over Gboard's trackpad, where Shift sits on the letters keyboard. It covers
+ * the whole trackpad but only draws the key, and never takes touches: TrackpadShiftSelect reads
+ * them from the trackpad's own handler.
+ *
+ * The letters keyboard's own Shift key (view id key_pos_shift) gives the place when it can be
+ * found in the window; otherwise the usual place: left end of the third of four rows, one and a
+ * half keys wide.
  */
 final class ShiftKeyView extends View {
+    private static final String TAG = "NexyrShiftSelect";
     private static final float ROWS = 4f;
     private static final float KEYS_PER_ROW = 10f;
     private static final float WIDTH_IN_KEYS = 1.5f;
+    /** A finger already on Shift when the trackpad opens may be this much of a key off. */
+    private static final float LENIENT_MARGIN = 0.35f;
 
     TrackpadShiftSelect.Host host;
 
@@ -24,8 +33,10 @@ final class ShiftKeyView extends View {
     private final Paint keyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF key = new RectF();
+    private final RectF hit = new RectF();
     private final Path arrow = new Path();
     private final int[] location = new int[2];
+    private final int[] otherLocation = new int[2];
     private int color = Color.WHITE;
     private boolean shiftPressed;
 
@@ -54,15 +65,22 @@ final class ShiftKeyView extends View {
         invalidate();
     }
 
-    /** Whether the screen point is on the key. */
-    boolean contains(float rawX, float rawY) {
-        computeKey();
+    /** Whether the screen point is on the key (lenient: or close to it). */
+    boolean contains(float rawX, float rawY, boolean lenient) {
         getLocationOnScreen(location);
-        float sx = getWidth() == 0 ? 1f : getScaleX();
-        float sy = getHeight() == 0 ? 1f : getScaleY();
+        float sx = getScaleX() == 0f ? 1f : getScaleX();
+        float sy = getScaleY() == 0f ? 1f : getScaleY();
         float x = (rawX - location[0]) / sx;
         float y = (rawY - location[1]) / sy;
-        return key.contains(x, y);
+        hit.set(key);
+        if (lenient) hit.inset(-key.width() * LENIENT_MARGIN, -key.height() * LENIENT_MARGIN);
+        return hit.contains(x, y);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        computeKey();
     }
 
     private void updatePaints() {
@@ -73,6 +91,7 @@ final class ShiftKeyView extends View {
     }
 
     private void computeKey() {
+        if (placeOnRealShift()) return;
         float w = getWidth();
         float h = getHeight();
         float rowHeight = h / ROWS;
@@ -80,9 +99,50 @@ final class ShiftKeyView extends View {
         key.set(gap, 2 * rowHeight + gap, w * WIDTH_IN_KEYS / KEYS_PER_ROW - gap, 3 * rowHeight - gap);
     }
 
+    /** Puts the key where the letters keyboard's Shift is, if that view is in the window. */
+    private boolean placeOnRealShift() {
+        try {
+            Context c = getContext();
+            int id = c.getResources().getIdentifier("key_pos_shift", "id", c.getPackageName());
+            if (id == 0) id = c.getResources().getIdentifier("key_pos_shift", "id", "com.google.android.inputmethod.latin");
+            if (id == 0 || getWidth() == 0) return false;
+            View shift = findLaidOut(getRootView(), id);
+            if (shift == null) {
+                Log.d(TAG, "letters Shift not found, using the default place");
+                return false;
+            }
+            getLocationOnScreen(location);
+            shift.getLocationOnScreen(otherLocation);
+            float left = otherLocation[0] - location[0];
+            float top = otherLocation[1] - location[1];
+            RectF real = new RectF(left, top, left + shift.getWidth() * shift.getScaleX(),
+                    top + shift.getHeight() * shift.getScaleY());
+            if (!RectF.intersects(real, new RectF(0, 0, getWidth(), getHeight()))) {
+                Log.d(TAG, "letters Shift outside the trackpad: " + real);
+                return false;
+            }
+            key.set(real);
+            Log.d(TAG, "Shift placed on the letters Shift: " + real);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static View findLaidOut(View view, int id) {
+        if (view.getId() == id && view.getWidth() > 0 && view.getHeight() > 0) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findLaidOut(group.getChildAt(i), id);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
-        computeKey();
         if (key.width() <= 0 || key.height() <= 0) return;
         float radius = 8f * density;
         canvas.drawRoundRect(key, radius, radius, keyPaint);
