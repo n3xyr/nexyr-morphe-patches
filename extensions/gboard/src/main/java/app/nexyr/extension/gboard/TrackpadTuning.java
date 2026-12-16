@@ -27,6 +27,11 @@ public final class TrackpadTuning {
         return 100;
     }
 
+    /** Extra speed when the finger moves fast, in percent of Gboard's. */
+    private static int accelerationPercent() {
+        return 100;
+    }
+
     /**
      * Finger travel, in mm, that opens the trackpad from a swipe on the space bar (or delete, arrows),
      * with no waiting time. 0: Gboard's own rule (keep moving for about 150 ms).
@@ -66,6 +71,9 @@ public final class TrackpadTuning {
                 int speed = speedPercent();
                 return speed > 0 ? value * 100.0 / speed : value;
             }
+            case "free_cursor_advanced_max_speed_factor":
+                // 1: no acceleration.
+                return 1.0 + (value - 1.0) * accelerationPercent() / 100.0;
             case "free_cursor_horizontal_distance_mm_for_first_step":
             case "free_cursor_vertical_distance_mm_for_first_step":
                 return value * startPercent() / 100.0;

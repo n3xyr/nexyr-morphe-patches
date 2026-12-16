@@ -46,6 +46,12 @@ val trackpadSensitivityPatch = bytecodePatch(
         "Start distance",
         "Finger travel before the cursor starts moving, in percent of Gboard's (100).",
     )
+    val acceleration = intSliderOption(
+        "acceleration", 0, 100, 100, 10,
+        "Acceleration",
+        "How much faster the cursor goes when the finger moves fast, in percent of Gboard's (100: up to 3 times " +
+            "faster). 0: the cursor always follows the finger at the same speed.",
+    )
     val activation = intSliderOption(
         "activationDistance", 0, 10, 3, 1,
         "Activation distance",
@@ -113,6 +119,7 @@ val trackpadSensitivityPatch = bytecodePatch(
         }
         setPercent("speedPercent", speed.value ?: 100)
         setPercent("startPercent", start.value ?: 100)
+        setPercent("accelerationPercent", acceleration.value ?: 100)
         setPercent("activationDistanceMm", activation.value ?: 0)
         setPercent("anyKey", if (anyKey.value == true) 1 else 0)
 

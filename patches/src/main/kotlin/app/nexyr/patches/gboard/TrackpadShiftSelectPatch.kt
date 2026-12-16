@@ -13,7 +13,6 @@ import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
@@ -119,17 +118,23 @@ val trackpadShiftSelectPatch = bytecodePatch(
             .only("FreeCursorKeyboard deactivation")
             .addInstructions(0, "invoke-static {}, $EXTENSION->onTrackpadClosed()V")
 
-        // Logs each step of Gboard's selection mode: it selects from its anchor to the new cursor.
-        fun isSelectionStep(m: Method) = AccessFlags.STATIC.isSet(m.accessFlags) && m.returnType == "V" &&
-            m.parameterTypes.size == 2 && m.parameterTypes[0].toString() == FREE_CURSOR_KEYBOARD &&
-            m.implementation?.instructions?.any {
-                ((it as? ReferenceInstruction)?.reference as? FieldReference)?.let { f ->
-                    f.definingClass == FREE_CURSOR_KEYBOARD && f.type == "Ljava/lang/Integer;"
-                } == true
-            } == true
-        val stepClass = classDefBy { cd -> cd.methods.any(::isSelectionStep) }
-        mutableClassDefBy(stepClass).methods.filter(::isSelectionStep).only("Gboard selection step")
-            .addInstructions(0, "invoke-static/range {p0 .. p1}, $EXTENSION->onSelectionStep(Ljava/lang/Object;Ljava/lang/Object;)V")
+        // Keeps a finger left on Shift when the trackpad closed away from the letters keyboard.
+        mutableClassDefBy(SOFT_KEYBOARD_VIEW).methods.filter {
+            it.name == "dispatchTouchEvent" && it.implementation != null &&
+                it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;")
+        }.only("SoftKeyboardView touch dispatch").apply {
+            addInstructionsWithLabels(
+                0,
+                """
+                    invoke-static/range {p1 .. p1}, $EXTENSION->dropLeftover(Landroid/view/MotionEvent;)Z
+                    move-result v0
+                    if-eqz v0, :dispatch
+                    const/4 v0, 0x1
+                    return v0
+                """,
+                ExternalLabel("dispatch", getInstruction(0)),
+            )
+        }
 
         // Takes the finger on Shift out of the trackpad's touch events.
         val touchHandlers = mutableClassDefBy(FREE_CURSOR_HANDLER).methods.filter {

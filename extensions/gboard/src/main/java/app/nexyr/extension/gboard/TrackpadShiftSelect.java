@@ -50,6 +50,8 @@ public final class TrackpadShiftSelect {
 
     /** Pointer id of the finger on Shift, or -1. */
     private static int shiftPointerId = -1;
+    /** The finger that held Shift when the trackpad closed, still down, or -1. */
+    private static int leftoverPointerId = -1;
     /** The trackpad keyboard that is open, and the one whose selection mode Shift turned on. */
     private static Host currentHost;
     private static Host selectingHost;
@@ -110,6 +112,9 @@ public final class TrackpadShiftSelect {
     /** Patched at the start of FreeCursorKeyboard's deactivation (the trackpad closes). */
     public static void onTrackpadClosed() {
         Log.d(TAG, "trackpad closed, " + selection());
+        // A finger still on Shift goes on in the same touch stream, now to the letters keyboard:
+        // lifting it there would be a tap on Shift (an uppercase letter next).
+        leftoverPointerId = shiftPointerId;
         // Gboard ends its selection mode itself when the trackpad closes.
         releaseShift(false);
         adoptPending = false;
@@ -258,6 +263,32 @@ public final class TrackpadShiftSelect {
         Log.d(TAG, "selection mode on: anchor " + field(selectingHost, "k") + ", " + selection());
     }
 
+    /**
+     * Patched at the start of the keyboard views' touch dispatch: true to drop the event. Drops the
+     * touches of a finger left on Shift when the trackpad closed, until it is lifted.
+     */
+    public static boolean dropLeftover(MotionEvent event) {
+        try {
+            if (leftoverPointerId == -1 || event == null) return false;
+            int action = event.getActionMasked();
+            int index = event.findPointerIndex(leftoverPointerId);
+            if (action == MotionEvent.ACTION_DOWN || index < 0) {
+                leftoverPointerId = -1; // A new touch: the finger is gone.
+                return false;
+            }
+            boolean lifted = action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP
+                    || (action == MotionEvent.ACTION_POINTER_UP && event.getActionIndex() == index);
+            if (lifted) {
+                Log.d(TAG, "Shift finger lifted after the trackpad closed: dropped " + describe(event));
+                leftoverPointerId = -1;
+            }
+            return true;
+        } catch (Throwable t) {
+            leftoverPointerId = -1;
+            return false;
+        }
+    }
+
     /** The editor's real selection, for the logs. */
     static String selection() {
         try {
@@ -268,7 +299,10 @@ public final class TrackpadShiftSelect {
             request.hintMaxChars = 1;
             ExtractedText text = ic.getExtractedText(request, 0);
             if (text == null) return "selection unknown";
-            return "selection " + (text.startOffset + text.selectionStart) + ".." + (text.startOffset + text.selectionEnd);
+            CharSequence before = ic.getTextBeforeCursor(1, 0);
+            String shown = before == null ? "?" : before.toString().replace("\n", "\\n");
+            return "selection " + (text.startOffset + text.selectionStart) + ".." + (text.startOffset + text.selectionEnd)
+                    + " after '" + shown + "'";
         } catch (Throwable t) {
             return "selection error " + t;
         }
@@ -280,27 +314,6 @@ public final class TrackpadShiftSelect {
             return f.get(target);
         } catch (Throwable t) {
             return "?";
-        }
-    }
-
-    private static Object call(Object target, String name) {
-        try {
-            return target.getClass().getMethod(name).invoke(target);
-        } catch (Throwable t) {
-            return "?";
-        }
-    }
-
-    /**
-     * Patched at the start of Gboard's selection step: while its selection mode is on, each time the
-     * editor's selection changes, Gboard selects from its anchor to the new cursor.
-     */
-    public static void onSelectionStep(Object keyboard, Object state) {
-        try {
-            if (keyboard == null || !Boolean.TRUE.equals(field(keyboard, "j"))) return;
-            Log.d(TAG, "Gboard selection step: anchor " + field(keyboard, "k") + ", Gboard sees "
-                    + (state == null ? "null" : call(state, "b") + ".." + call(state, "a")) + ", editor " + selection());
-        } catch (Throwable ignored) {
         }
     }
 
