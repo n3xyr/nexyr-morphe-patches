@@ -126,13 +126,7 @@ public final class TrackpadTuning {
     }
 
     private static MotionEvent onlyPointer(MotionEvent event, int index, int action) {
-        MotionEvent.PointerProperties[] props = {new MotionEvent.PointerProperties()};
-        MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
-        event.getPointerProperties(index, props[0]);
-        event.getPointerCoords(index, coords[0]);
-        return MotionEvent.obtain(event.getDownTime(), event.getEventTime(), action, 1, props, coords,
-                event.getMetaState(), event.getButtonState(), event.getXPrecision(), event.getYPrecision(),
-                event.getDeviceId(), event.getEdgeFlags(), event.getSource(), event.getFlags());
+        return TrackpadShiftSelect.copy(event, new int[] {index}, action);
     }
 
     /**

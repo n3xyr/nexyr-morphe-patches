@@ -344,27 +344,46 @@ public final class TrackpadShiftSelect {
      */
     private static MotionEvent without(MotionEvent event, int removedId, int action, int actionIndex) {
         int count = event.getPointerCount();
-        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[count - 1];
-        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[count - 1];
+        int[] kept = new int[count];
+        int keptCount = 0;
         int newActionIndex = 0;
-        int j = 0;
         for (int i = 0; i < count; i++) {
             if (event.getPointerId(i) == removedId) continue;
-            if (i == actionIndex) newActionIndex = j;
-            props[j] = new MotionEvent.PointerProperties();
-            event.getPointerProperties(i, props[j]);
-            coords[j] = new MotionEvent.PointerCoords();
-            event.getPointerCoords(i, coords[j]);
-            j++;
+            if (i == actionIndex) newActionIndex = keptCount;
+            kept[keptCount++] = i;
         }
+        if (keptCount == count) return event; // Not in this event: nothing to take out.
         int fullAction = action;
         if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) {
             fullAction = action | (newActionIndex << MotionEvent.ACTION_POINTER_INDEX_SHIFT);
         }
-        // getPointerCoords gives the view's coordinates, which the trackpad reads with getX/getY.
-        return MotionEvent.obtain(event.getDownTime(), event.getEventTime(), fullAction,
-                count - 1, props, coords, event.getMetaState(), event.getButtonState(),
+        return copy(event, java.util.Arrays.copyOf(kept, keptCount), fullAction);
+    }
+
+    /**
+     * A copy of event with only the pointers at indices, as action. The trackpad reads both the
+     * view's coordinates (getX) and the screen's (getRawX): the copy keeps both.
+     */
+    static MotionEvent copy(MotionEvent event, int[] indices, int action) {
+        int n = indices.length;
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[n];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[n];
+        for (int j = 0; j < n; j++) {
+            int i = indices[j];
+            props[j] = new MotionEvent.PointerProperties();
+            event.getPointerProperties(i, props[j]);
+            coords[j] = new MotionEvent.PointerCoords();
+            event.getPointerCoords(i, coords[j]);
+            // Built on the screen's coordinates, then moved to the view's below.
+            coords[j].x = event.getRawX(i);
+            coords[j].y = event.getRawY(i);
+        }
+        MotionEvent copy = MotionEvent.obtain(event.getDownTime(), event.getEventTime(), action,
+                n, props, coords, event.getMetaState(), event.getButtonState(),
                 event.getXPrecision(), event.getYPrecision(), event.getDeviceId(), event.getEdgeFlags(),
                 event.getSource(), event.getFlags());
+        copy.offsetLocation(event.getX(indices[0]) - event.getRawX(indices[0]),
+                event.getY(indices[0]) - event.getRawY(indices[0]));
+        return copy;
     }
 }
