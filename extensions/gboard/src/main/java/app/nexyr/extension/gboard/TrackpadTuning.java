@@ -4,6 +4,7 @@ import android.content.res.Resources;
 import android.graphics.PointF;
 import android.util.DisplayMetrics;
 import android.view.MotionEvent;
+import android.view.View;
 
 /**
  * Trackpad sensitivity: changes the defaults of Gboard's trackpad flags as Gboard defines them, and
@@ -31,6 +32,29 @@ public final class TrackpadTuning {
      */
     private static int activationDistanceMm() {
         return 0;
+    }
+
+    /** 1: a swipe from any key but Shift opens the trackpad, not only from the space bar and arrows. */
+    private static int anyKey() {
+        return 0;
+    }
+
+    /**
+     * Patched after the swipe trigger checks the key the finger went down on: whether a swipe from it
+     * opens the trackpad. Shift stays out, to be held while the other finger swipes.
+     */
+    public static boolean startKey(boolean gboardAllows, View key) {
+        if (gboardAllows) return true;
+        try {
+            if (anyKey() == 0 || key == null) return false;
+            if (key.getId() != View.NO_ID) {
+                String name = key.getResources().getResourceEntryName(key.getId());
+                if (name != null && name.contains("shift")) return false;
+            }
+            return true;
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     /** Patched at the start of Gboard's factory for double flags. */

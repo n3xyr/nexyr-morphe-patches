@@ -3,9 +3,11 @@ package app.nexyr.patches.gboard
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intSliderOption
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -16,6 +18,7 @@ private const val TUNING = "Lapp/nexyr/extension/gboard/TrackpadTuning;"
 private const val TRIGGER_HANDLER =
     "Lcom/google/android/libraries/inputmethod/freecursor/TriggerFreeCursorMotionEventHandler;"
 private const val POINT_F = "Landroid/graphics/PointF;"
+private const val SOFT_KEYBOARD_VIEW = "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardView;"
 
 /** A double flag and a long flag of the trackpad: their definitions show Gboard's flag factories. */
 private const val DOUBLE_FLAG = "free_cursor_horizontal_distance_mm_per_step"
@@ -25,7 +28,7 @@ private const val LONG_FLAG = "free_cursor_trigger_maintenance_duration_millisec
 val trackpadSensitivityPatch = bytecodePatch(
     name = "Trackpad sensitivity",
     description = "Changes how fast the cursor trackpad moves the cursor, how far the finger goes before the cursor " +
-        "starts moving, and opens the trackpad from a swipe on the space bar after a set distance instead of a delay.",
+        "starts moving, and opens the trackpad from a swipe after a set distance instead of a delay, from any key.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
@@ -47,6 +50,13 @@ val trackpadSensitivityPatch = bytecodePatch(
         "Activation distance",
         "Finger travel in mm on the space bar that opens the trackpad, with no waiting time. " +
             "0 keeps Gboard's rule: the finger has to keep moving for about 150 ms.",
+    )
+    val anyKey = booleanOption(
+        key = "anyKey",
+        default = true,
+        title = "Start from any key",
+        description = "A swipe that starts on any key but Shift opens the trackpad, not only one on the space bar, " +
+            "the arrows or delete. Glide typing then no longer starts from a swipe.",
     )
 
     execute {
@@ -101,6 +111,7 @@ val trackpadSensitivityPatch = bytecodePatch(
         setPercent("speedPercent", speed.value ?: 100)
         setPercent("startPercent", start.value ?: 100)
         setPercent("activationDistanceMm", activation.value ?: 0)
+        setPercent("anyKey", if (anyKey.value == true) 1 else 0)
 
         // The swipe trigger (opens the trackpad from a swipe on the space bar, delete or arrows) has two
         // states: idle until a finger goes down on one of those keys, then armed for that finger.
@@ -128,8 +139,37 @@ val trackpadSensitivityPatch = bytecodePatch(
             }
         }
 
-        // Idle: a finger landing on the space bar while another one holds Shift arms it too.
-        touchHandler(idle.type).addInstructions(
+        val idleHandler = touchHandler(idle.type)
+        // Idle: the keys a swipe may start on are Gboard's set of key codes (space, arrows): any key with the option.
+        val idleInstructions = idleHandler.implementation!!.instructions.toList()
+        val keyView = idleInstructions.indexOfFirst {
+            it.opcode == Opcode.INVOKE_VIRTUAL && ((it as ReferenceInstruction).reference as MethodReference).let { m ->
+                m.definingClass == SOFT_KEYBOARD_VIEW && m.returnType == "Landroid/view/View;" &&
+                    m.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;", "I")
+            }
+        }
+        val keySet = idleInstructions.indexOfFirst {
+            it.opcode == Opcode.SGET_OBJECT && ((it as ReferenceInstruction).reference as FieldReference).let { f ->
+                f.definingClass == TRIGGER_HANDLER && f.type == "Ljava/util/Set;"
+            }
+        }
+        if (keyView < 0 || keySet < keyView ||
+            idleInstructions[keyView + 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
+            idleInstructions[keySet + 1].opcode != Opcode.INVOKE_STATIC ||
+            idleInstructions[keySet + 2].opcode != Opcode.MOVE_RESULT
+        ) throw PatchException("Swipe trigger: start keys not found")
+        val viewRegister = (idleInstructions[keyView + 1] as OneRegisterInstruction).registerA
+        val allowedRegister = (idleInstructions[keySet + 2] as OneRegisterInstruction).registerA
+        idleHandler.addInstructions(
+            keySet + 3,
+            """
+                invoke-static {v$allowedRegister, v$viewRegister}, $TUNING->startKey(ZLandroid/view/View;)Z
+                move-result v$allowedRegister
+            """,
+        )
+
+        // Idle: a finger landing on a key while another one holds Shift arms it too.
+        idleHandler.addInstructions(
             0,
             """
                 move-object/from16 v0, p1
