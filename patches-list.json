@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "patches": [
     {
       "name": "Trackpad Shift selection",
@@ -38,7 +38,7 @@
     },
     {
       "name": "Trackpad sensitivity",
-      "description": "Changes how fast the cursor trackpad moves the cursor, how far the finger goes before the cursor starts moving, and opens the trackpad from a swipe after a set distance instead of a delay, from any key.",
+      "description": "Changes how fast the cursor trackpad moves the cursor, how far the finger goes before the cursor starts moving, and opens the trackpad from a swipe after a set distance instead of a delay, from any key (this one stops glide typing: see its option).",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -99,7 +99,7 @@
         {
           "key": "anyKey",
           "title": "Start from any key",
-          "description": "A swipe that starts on any key but Shift opens the trackpad, not only one on the space bar, the arrows or delete. Glide typing then no longer starts from a swipe.",
+          "description": "A swipe that starts on any key but Shift opens the trackpad, not only one on the space bar, the arrows or delete.\n\n⚠ Warning: with this on, glide typing (writing words by sliding the finger over the letters) no longer works: the slide opens the trackpad instead.",
           "required": false,
           "type": "kotlin.Boolean",
           "default": true,

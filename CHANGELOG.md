@@ -1,3 +1,9 @@
+## [1.3.2](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.1...v1.3.2) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* Warn that starting from any key stops glide typing ([1d5de0f](https://github.com/n3xyr/nexyr-morphe-patches/commit/1d5de0fb90c2186206b5225d441f7f9b34acf7bd))
+
 ## [1.3.1](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.0...v1.3.1) (2026-12-16)
 
 ### 🐛 Bug Fixes
