@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.2.0...v1.2.1) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* Shift held before the space bar ([6100954](https://github.com/n3xyr/nexyr-morphe-patches/commit/61009541c9c8291292063a0a47fb30f0585cc264))
+
 ## [1.2.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-16)
 
 ### ✨ New Features
