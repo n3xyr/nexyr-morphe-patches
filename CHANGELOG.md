@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.2.2...v1.3.0) (2026-12-16)
+
+### ✨ New Features
+
+* Open the trackpad from a swipe on any key ([b20d553](https://github.com/n3xyr/nexyr-morphe-patches/commit/b20d5539e37e1ef1e5a05fe982fab10e01a44f4e))
+
 ## [1.2.2](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.2.1...v1.2.2) (2026-12-16)
 
 ### 🐛 Bug Fixes
