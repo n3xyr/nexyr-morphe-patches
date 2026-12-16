@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-16T23:48:13",
-  "description": "## [1.4.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.4...v1.4.0) (2026-12-16)\n\n### ✨ New Features\n\n* Trackpad acceleration option, and no Shift tap after closing ([1cde5e4](https://github.com/n3xyr/nexyr-morphe-patches/commit/1cde5e442a7a943a1dd1200ea79bb6085e7428f4))",
-  "download_url": "https://github.com/n3xyr/nexyr-morphe-patches/releases/download/v1.4.0/patches-1.4.0.mpp",
+  "created_at": "2026-12-16T23:58:14",
+  "description": "## [1.5.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-16)\n\n### ✨ New Features\n\n* Keep the trackpad open while Shift is held ([7a137d8](https://github.com/n3xyr/nexyr-morphe-patches/commit/7a137d8a27e31694d5d28059f987a79ff1c2dec0))",
+  "download_url": "https://github.com/n3xyr/nexyr-morphe-patches/releases/download/v1.5.0/patches-1.5.0.mpp",
   "signature_download_url": "",
-  "version": "1.4.0"
+  "version": "1.5.0"
 }
