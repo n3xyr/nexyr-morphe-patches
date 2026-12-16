@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-16)
+
+### ✨ New Features
+
+* Keep the trackpad open while Shift is held ([7a137d8](https://github.com/n3xyr/nexyr-morphe-patches/commit/7a137d8a27e31694d5d28059f987a79ff1c2dec0))
+
 ## [1.4.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.4...v1.4.0) (2026-12-16)
 
 ### ✨ New Features
