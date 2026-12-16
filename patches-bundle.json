@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-16T22:16:11",
-  "description": "## [1.1.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.0.0...v1.1.0) (2026-12-16)\n\n### ✨ New Features\n\n* Shift held before the trackpad opens, trackpad sensitivity options ([bb119dd](https://github.com/n3xyr/nexyr-morphe-patches/commit/bb119dd4296c4291b22b342592e616a2ffe59f21))",
-  "download_url": "https://github.com/n3xyr/nexyr-morphe-patches/releases/download/v1.1.0/patches-1.1.0.mpp",
+  "created_at": "2026-12-16T22:27:48",
+  "description": "## [1.2.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.1.0...v1.2.0) (2026-12-16)\n\n### ✨ New Features\n\n* Open the trackpad from a swipe by distance, not delay ([04b2618](https://github.com/n3xyr/nexyr-morphe-patches/commit/04b2618243cb93c9fda463ba6e28548d1f4c6bfc))",
+  "download_url": "https://github.com/n3xyr/nexyr-morphe-patches/releases/download/v1.2.0/patches-1.2.0.mpp",
   "signature_download_url": "",
-  "version": "1.1.0"
+  "version": "1.2.0"
 }
