@@ -1,3 +1,9 @@
+## [1.3.3](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.2...v1.3.3) (2026-12-16)
+
+### 🐛 Bug Fixes
+
+* Keep Shift out of the trackpad when it is released ([aa79cc8](https://github.com/n3xyr/nexyr-morphe-patches/commit/aa79cc8eaabd7281020a1e94233c317a2dd264ea))
+
 ## [1.3.2](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.3.1...v1.3.2) (2026-12-16)
 
 ### 🐛 Bug Fixes
