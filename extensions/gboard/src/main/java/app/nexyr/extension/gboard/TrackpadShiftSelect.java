@@ -195,11 +195,18 @@ public final class TrackpadShiftSelect {
                 if (index == shiftIndex) {
                     int shiftId = shiftPointerId;
                     releaseShift(true);
-                    return others > 0 ? without(event, shiftId, MotionEvent.ACTION_MOVE, -1) : null;
+                    if (others > 0) return without(event, shiftId, MotionEvent.ACTION_MOVE, -1);
+                    // Shift was the last finger: the trackpad closes now, as on its own finger's lift.
+                    Log.d(TAG, "Shift was the last finger: trackpad closes");
+                    return copy(event, new int[] {shiftIndex}, MotionEvent.ACTION_UP);
                 }
-                return others == 1
-                        ? without(event, shiftPointerId, MotionEvent.ACTION_UP, -1)
-                        : without(event, shiftPointerId, MotionEvent.ACTION_POINTER_UP, index);
+                if (others == 1) {
+                    // The trackpad's finger lifts while Shift is held: the trackpad stays open for
+                    // the next one, which goes on from where it goes down.
+                    Log.d(TAG, "trackpad finger lifted, Shift held: trackpad stays open");
+                    return null;
+                }
+                return without(event, shiftPointerId, MotionEvent.ACTION_POINTER_UP, index);
             case MotionEvent.ACTION_CANCEL:
                 int shiftId = shiftPointerId;
                 releaseShift(true);
