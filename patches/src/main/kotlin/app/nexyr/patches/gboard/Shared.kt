@@ -35,9 +35,8 @@ private const val POINT_F = "Landroid/graphics/PointF;"
 private const val SETTINGS_ACTIVITY = "app.nexyr.extension.gboard.SettingsActivity"
 private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
-/** A double flag and a long flag of the trackpad: their definitions show Gboard's flag factories. */
-private const val DOUBLE_FLAG = "free_cursor_horizontal_distance_mm_per_step"
-private const val BOOLEAN_FLAG = "free_cursor"
+/** The error of Gboard's flag default setter, which refuses a second, different default. */
+private const val DEFAULT_REFUSED = "Resetting default value is disallowed ["
 
 internal fun Method.literals() = implementation?.instructions
     ?.mapNotNull { (it as? WideLiteralInstruction)?.wideLiteral }.orEmpty()
@@ -133,48 +132,32 @@ internal val trackpadCorePatch = bytecodePatch {
     dependsOn(gboardExtensionPatch, settingsPatch)
 
     execute {
-        // Gboard defines each flag with a factory call in a static initializer: "name", default.
-        fun definesFlag(method: Method) =
-            method.name == "<clinit>" && method.implementation?.instructions?.any {
-                ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == DOUBLE_FLAG
-            } == true
-        val init = classDefByStrings(DOUBLE_FLAG).flatMap { it.methods }.singleOrNull(::definesFlag)
-            ?: throw PatchException("Trackpad flags not found")
-        val instructions = init.implementation!!.instructions.toList()
-
-        fun factoryAfter(flag: String): MethodReference {
-            val at = instructions.indexOfFirst {
-                ((it as? ReferenceInstruction)?.reference as? StringReference)?.string == flag
-            }
-            if (at < 0) throw PatchException("Flag $flag not found")
-            return instructions.drop(at).firstNotNullOfOrNull {
-                if (it.opcode == Opcode.INVOKE_STATIC || it.opcode == Opcode.INVOKE_STATIC_RANGE) {
-                    (it as ReferenceInstruction).reference as MethodReference
-                } else {
-                    null
-                }
-            } ?: throw PatchException("Factory of flag $flag not found")
-        }
-
         // Turns the trackpad on and tunes it. A flag can be defined at several places (from code, from
-        // a resource), and Gboard refuses different defaults: every definition goes through the flag
-        // manager's registration, which gets the new defaults.
-        val boolFactory = factoryAfter(BOOLEAN_FLAG)
-        val manager = mutableClassDefBy(boolFactory.definingClass).methods.single {
-            it.name == boolFactory.name && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;", "Z")
-        }.implementation!!.instructions.firstNotNullOfOrNull {
-            ((it as? ReferenceInstruction)?.reference as? MethodReference)?.takeIf { m ->
-                it.opcode == Opcode.INVOKE_VIRTUAL || it.opcode == Opcode.INVOKE_VIRTUAL_RANGE
-            }?.definingClass
-        } ?: throw PatchException("Flag manager not found")
-        mutableClassDefBy(manager).methods.filter {
-            it.parameterTypes.map(CharSequence::toString) ==
-                listOf("Ljava/lang/Class;", "Ljava/lang/String;", "Ljava/lang/Object;", "Z") && it.implementation != null
-        }.only("Flag registration").addInstructions(
+        // a resource), and Gboard refuses different defaults: every definition sets its default through
+        // the flag's own setter (the one that refuses), which gets the new defaults.
+        val flagClass = classDefBy { cd ->
+            cd.methods.any { m -> m.strings().any { it.contains(DEFAULT_REFUSED) } }
+        }
+        val flag = mutableClassDefBy(flagClass)
+        val setDefault = flag.methods.filter {
+            it.returnType == "Z" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;", "Z") &&
+                it.strings().any { str -> str.contains(DEFAULT_REFUSED) }
+        }.only("Gboard flags: default setter")
+        val nameField = setDefault.implementation!!.instructions.firstNotNullOfOrNull {
+            if (it.opcode != Opcode.IGET_OBJECT) return@firstNotNullOfOrNull null
+            ((it as ReferenceInstruction).reference as FieldReference).takeIf { f ->
+                f.definingClass == flag.type && f.type == "Ljava/lang/String;"
+            }
+        } ?: throw PatchException("Gboard flags: flag name not found")
+        setDefault.addInstructions(
             0,
             """
-                invoke-static/range {p2 .. p3}, $TUNING->flagDefault(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
-                move-result-object p3
+                move-object/from16 v0, p0
+                iget-object v0, v0, ${flag.type}->${nameField.name}:Ljava/lang/String;
+                move-object/from16 v1, p1
+                invoke-static {v0, v1}, $TUNING->flagDefault(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v1
+                move-object/from16 p1, v1
             """,
         )
 
