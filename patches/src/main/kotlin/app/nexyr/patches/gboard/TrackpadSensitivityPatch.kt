@@ -57,7 +57,8 @@ val trackpadSensitivityPatch = bytecodePatch(
         default = true,
         title = "Trackpad while ?123 is held",
         description = "Hold ?123 (ABC on the symbols keyboard): another finger moves the cursor. Lifting that " +
-            "finger keeps the trackpad open; lifting ?123 closes it. A tap on ?123 still switches keyboards.",
+            "finger keeps the trackpad open; lifting ?123 closes it. Sliding the ?123 finger up onto Shift " +
+            "selects text. A tap on ?123 still switches keyboards.",
     )
     val edgeLines = booleanOption(
         key = "edgeLines",

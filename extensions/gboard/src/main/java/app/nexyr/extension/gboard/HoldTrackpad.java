@@ -1,5 +1,6 @@
 package app.nexyr.extension.gboard;
 
+import android.graphics.RectF;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
@@ -7,7 +8,8 @@ import android.view.View;
 /**
  * Trackpad while the ?123 key (ABC on the symbols keyboard) is held: another finger then opens the
  * trackpad by moving, and controls it. Lifting that finger keeps the trackpad open; lifting the
- * held key closes it. A tap on the key, alone, still switches keyboards.
+ * held key closes it. A tap on the key, alone, still switches keyboards. The held finger slid up
+ * onto the key above (Shift, or =\< on the symbols) selects text, as Shift held does.
  */
 @SuppressWarnings("unused")
 public final class HoldTrackpad {
@@ -24,6 +26,8 @@ public final class HoldTrackpad {
     private static int controlId = -1;
     /** A finger to keep from the keyboard until it is lifted, or -1. */
     private static int leftoverId = -1;
+    /** On screen, the key above the held one: the held finger on it selects. Null: no selection. */
+    private static RectF shiftZone;
 
     private HoldTrackpad() {
     }
@@ -46,6 +50,7 @@ public final class HoldTrackpad {
         } catch (Throwable t) {
             Log.e(TAG, "touch failed", t);
             holdId = controlId = leftoverId = -1;
+            endHold();
             return event;
         }
     }
@@ -56,6 +61,7 @@ public final class HoldTrackpad {
         if (action == MotionEvent.ACTION_DOWN) {
             holdId = controlId = leftoverId = -1;
             used = false;
+            endHold();
         }
 
         MotionEvent out = event;
@@ -76,7 +82,8 @@ public final class HoldTrackpad {
             holdId = out.getPointerId(i);
             used = false;
             controlId = -1;
-            Log.d(TAG, "key held: trackpad on another finger");
+            shiftZone = TrackpadShiftSelect.enabled() ? Touches.keyAbove(keyboard, out.getRawX(i), out.getRawY(i)) : null;
+            Log.d(TAG, "key held: trackpad on another finger, Shift " + shiftZone);
             if (out.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 // A gesture Gboard never saw end (a keyboard switch midway, as a tap on this key
                 // does) keeps its touch handlers to itself, the trackpad's trigger left out: a
@@ -87,8 +94,10 @@ public final class HoldTrackpad {
             return Touches.remove(out, holdId);
         }
 
-        if (out.findPointerIndex(holdId) < 0) {
+        int holdIndex = out.findPointerIndex(holdId);
+        if (holdIndex < 0) {
             holdId = controlId = -1;
+            endHold();
             return out;
         }
         int outAction = out.getActionMasked();
@@ -97,6 +106,8 @@ public final class HoldTrackpad {
         if (Touches.lifts(out, holdId)) {
             int id = holdId;
             holdId = -1;
+            // Selection mode ends before the trackpad closes: the selection stays, as on Shift's lift.
+            endHold();
             if (!used) {
                 // A tap on the key: Gboard gets it whole.
                 MotionEvent down = Touches.only(out, id, MotionEvent.ACTION_DOWN);
@@ -120,6 +131,13 @@ public final class HoldTrackpad {
             return Touches.remove(out, id);
         }
 
+        if (shiftZone != null) {
+            boolean onShift = shiftZone.contains(out.getRawX(holdIndex), out.getRawY(holdIndex));
+            // Slid onto Shift, the key is no longer tapped when lifted.
+            if (onShift) used = true;
+            TrackpadShiftSelect.setHoldOnShift(onShift);
+        }
+
         if (Touches.goesDown(out) && out.getPointerId(outIndex) != holdId) {
             used = true;
             controlId = out.getPointerId(outIndex);
@@ -138,5 +156,10 @@ public final class HoldTrackpad {
             }
         }
         return Touches.remove(out, holdId);
+    }
+
+    private static void endHold() {
+        shiftZone = null;
+        TrackpadShiftSelect.setHoldOnShift(false);
     }
 }

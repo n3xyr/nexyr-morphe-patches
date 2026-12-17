@@ -55,7 +55,8 @@ public final class SettingsActivity extends Activity {
                             + "Warning: glide typing then no longer works.",
                     NexyrSettings.ANY_KEY, TrackpadTuning.anyKey(), false);
             toggle("Trackpad while ?123 is held", "Hold ?123 (ABC on the symbols keyboard): another finger moves "
-                            + "the cursor. Lifting that finger keeps the trackpad; lifting ?123 closes it.",
+                            + "the cursor. Lifting that finger keeps the trackpad; lifting ?123 closes it. Slide the ?123 "
+                            + "finger up onto Shift to select text.",
                     NexyrSettings.HOLD_SYMBOLS, TrackpadTuning.holdSymbols(), false);
             toggle("Keep the cursor on the first and last lines", "Moving up on the first line (down on the last) "
                             + "does not send the cursor to the start (end) of the text, unless the finger keeps going.",

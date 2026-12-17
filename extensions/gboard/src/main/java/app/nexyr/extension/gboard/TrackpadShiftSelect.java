@@ -57,6 +57,10 @@ public final class TrackpadShiftSelect {
     private static Host selectingHost;
     /** The trackpad just opened: a finger already down may be on Shift. */
     private static boolean adoptPending;
+    /** The finger holding ?123 or ABC is on the key above (HoldTrackpad): selection as with Shift. */
+    private static boolean holdOnShift;
+    /** The trackpad keyboard whose selection mode that finger turned on, or null. */
+    private static Host holdHost;
 
     private TrackpadShiftSelect() {
     }
@@ -117,6 +121,7 @@ public final class TrackpadShiftSelect {
     public static void onTrackpadOpened(Object keyboard) {
         Log.d(TAG, "trackpad opened" + (shiftPointerId != -1 ? " (Shift was held)" : "") + ", " + selection());
         releaseShift(false);
+        holdHost = null;
         if (keyboard instanceof Host) currentHost = (Host) keyboard;
         // A finger may already be on Shift: pressed on the letters keyboard before the space bar.
         adoptPending = true;
@@ -130,7 +135,45 @@ public final class TrackpadShiftSelect {
         leftoverPointerId = shiftPointerId;
         // Gboard ends its selection mode itself when the trackpad closes.
         releaseShift(false);
+        if (holdHost != null) {
+            holdHost = null;
+            setViewsPressed(false);
+        }
         adoptPending = false;
+    }
+
+    /**
+     * From HoldTrackpad: whether the finger holding ?123 or ABC is on Shift. While it is, the open
+     * trackpad selects; the trackpad not open yet, it selects once open.
+     */
+    static void setHoldOnShift(boolean on) {
+        if (holdOnShift == on) return;
+        holdOnShift = on;
+        Log.d(TAG, "held key finger " + (on ? "on" : "off") + " Shift");
+        syncHoldShift();
+    }
+
+    private static void syncHoldShift() {
+        try {
+            boolean selecting = holdOnShift && currentHost != null && TrackpadTuning.trackpadOpen() && enabled();
+            if (selecting == (holdHost != null)) return;
+            if (selecting) {
+                holdHost = currentHost;
+                if (shiftPointerId != -1) return; // The real Shift already selects.
+                setViewsPressed(true);
+                holdHost.nexyrSetShiftSelecting(true);
+                Log.d(TAG, "selection mode on from the held key, " + selection());
+            } else {
+                Host host = holdHost;
+                holdHost = null;
+                if (shiftPointerId != -1) return;
+                setViewsPressed(false);
+                host.nexyrSetShiftSelecting(false);
+                Log.d(TAG, "selection mode off from the held key, " + selection());
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "held key selection failed", t);
+        }
     }
 
     /**
@@ -138,6 +181,7 @@ public final class TrackpadShiftSelect {
      * see: the same one, a copy without the finger on Shift, or null to skip it.
      */
     public static MotionEvent filterMotionEvent(MotionEvent event) {
+        if (holdOnShift != (holdHost != null)) syncHoldShift();
         if (shiftPointerId == -1 && !enabled()) return event;
         try {
             int action = event == null ? -1 : event.getActionMasked();
