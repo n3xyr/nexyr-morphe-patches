@@ -1,3 +1,9 @@
+## [1.8.4](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.3...v1.8.4) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* Trackpad on a held ?123 or ABC key after a keyboard switch ([f3566f4](https://github.com/n3xyr/nexyr-morphe-patches/commit/f3566f486b2c89f3ba13e2a607a7edf21a8959fd))
+
 ## [1.8.3](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.2...v1.8.3) (2026-12-17)
 
 ### 🐛 Bug Fixes
