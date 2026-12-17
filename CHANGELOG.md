@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.7.0...v1.8.0) (2026-12-17)
+
+### ✨ New Features
+
+* Settings page, standalone trackpad, ?123 trackpad, edge lines ([49081e9](https://github.com/n3xyr/nexyr-morphe-patches/commit/49081e971cde967751080c47a0b45532677fb29f))
+
 ## [1.7.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.6.0...v1.7.0) (2026-12-17)
 
 ### ✨ New Features

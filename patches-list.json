@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "patches": [
     {
       "name": "Shift + delete deletes a word",
-      "description": "While Shift is held, the delete key deletes the word before the cursor (or the selected text) instead of one letter, and keeps deleting words while held.",
+      "description": "While Shift is held, the delete key deletes the word before the cursor (or the selected text) instead of one letter, and keeps deleting words while held. Shift stays as it was. Can be turned off on the \"nexyr patches\" page in Gboard's settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -38,7 +38,7 @@
     },
     {
       "name": "Trackpad Shift selection",
-      "description": "Adds a Shift key to the cursor trackpad (long press on the space bar). Hold it with one finger while the other moves the cursor to select text from where Shift went down. Needs the trackpad, for example from \"Enable cursor trackpad mode\" in Noam's Morphe Patches.",
+      "description": "Adds a Shift key to the cursor trackpad (long press on the space bar). Hold it with one finger while the other moves the cursor to select text from where Shift went down. Turns the trackpad on by itself: no other patch needed. Can be turned off on the \"nexyr patches\" page in Gboard's settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -72,7 +72,7 @@
     },
     {
       "name": "Trackpad sensitivity",
-      "description": "Changes how fast the cursor trackpad moves the cursor, how far the finger goes before the cursor starts moving, and opens the trackpad from a swipe after a set distance instead of a delay, from any key (this one stops glide typing: see its option).",
+      "description": "Turns on Gboard's cursor trackpad and tunes it: how fast it moves the cursor, a cursor that follows the finger, opening it from a swipe after a set distance, holding ?123 as a trackpad key, and keeping the cursor on the first and last lines. The values here are the defaults of the \"nexyr patches\" page in Gboard's settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -146,6 +146,24 @@
           "required": false,
           "type": "kotlin.Boolean",
           "default": false,
+          "values": null
+        },
+        {
+          "key": "holdSymbols",
+          "title": "Trackpad while ?123 is held",
+          "description": "Hold ?123 (ABC on the symbols keyboard): another finger moves the cursor. Lifting that finger keeps the trackpad open; lifting ?123 closes it. A tap on ?123 still switches keyboards.",
+          "required": false,
+          "type": "kotlin.Boolean",
+          "default": true,
+          "values": null
+        },
+        {
+          "key": "edgeLines",
+          "title": "Keep the cursor on the first and last lines",
+          "description": "Moving up on the first line (down on the last) does not send the cursor to the start (end) of the text, unless the finger keeps going that way for about three lines.",
+          "required": false,
+          "type": "kotlin.Boolean",
+          "default": true,
           "values": null
         }
       ]
