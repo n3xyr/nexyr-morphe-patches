@@ -28,7 +28,7 @@ Morphe Patches (and its switch in Gboard's No-Google settings).
 ## 🩹 Patches list
 
 <!-- PATCHES_START -->
-> **[v1.8.0](https://github.com/n3xyr/nexyr-morphe-patches/releases/tag/v1.8.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
+> **[v1.8.1](https://github.com/n3xyr/nexyr-morphe-patches/releases/tag/v1.8.1)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**3 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
 | # | App | Patches | Version | Package |
 |---|---|---|---|---|

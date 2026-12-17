@@ -1,3 +1,9 @@
+## [1.8.1](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.0...v1.8.1) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* Shift works as usual with Shift + delete ([5bb4317](https://github.com/n3xyr/nexyr-morphe-patches/commit/5bb4317204869bafc5ba141759388981986a1b55))
+
 ## [1.8.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.7.0...v1.8.0) (2026-12-17)
 
 ### ✨ New Features
