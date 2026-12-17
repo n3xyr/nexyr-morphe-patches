@@ -10,17 +10,9 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMuta
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
-private const val FREE_CURSOR_KEYBOARD = "Lcom/google/android/libraries/inputmethod/freecursor/FreeCursorKeyboard;"
-private const val FREE_CURSOR_HANDLER =
-    "Lcom/google/android/libraries/inputmethod/freecursor/FreeCursorMotionEventHandler;"
-private const val SOFT_KEYBOARD_VIEW = "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardView;"
 private const val KEYBOARD_VIEW_DEF = "Lcom/google/android/libraries/inputmethod/metadata/KeyboardViewDef;"
 
 private const val EXTENSION = "Lapp/nexyr/extension/gboard/TrackpadShiftSelect;"
@@ -33,33 +25,21 @@ private const val KEYCODE_SHIFT_LEFT = 59L
 /** Event code the trackpad sends when its selection mode starts (and with each move in it). */
 private const val SELECTION_EVENT = -10090L
 
-private fun Method.literals() = implementation?.instructions
-    ?.mapNotNull { (it as? WideLiteralInstruction)?.wideLiteral }.orEmpty()
-
-private fun Method.strings() = implementation?.instructions
-    ?.mapNotNull { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string }.orEmpty()
-
-private fun <T> List<T>.only(what: String): T =
-    singleOrNull() ?: throw PatchException("$what: found ${size} matches instead of 1")
-
-/** Adds the extension classes once, for every patch here that needs them. */
-internal val gboardExtensionPatch = bytecodePatch {
-    extendWith("extensions/gboard.mpe")
-}
-
 @Suppress("unused")
 val trackpadShiftSelectPatch = bytecodePatch(
     name = "Trackpad Shift selection",
     description = "Adds a Shift key to the cursor trackpad (long press on the space bar). Hold it with one finger " +
-        "while the other moves the cursor to select text from where Shift went down. Needs the trackpad, " +
-        "for example from \"Enable cursor trackpad mode\" in Noam's Morphe Patches.",
+        "while the other moves the cursor to select text from where Shift went down. Turns the trackpad on by " +
+        "itself: no other patch needed. Can be turned off on the \"nexyr patches\" page in Gboard's settings.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 
-    dependsOn(gboardExtensionPatch)
+    dependsOn(trackpadCorePatch)
 
     execute {
+        setConstant(EXTENSION, "applied", 1)
+
         val keyboard = mutableClassDefBy(FREE_CURSOR_KEYBOARD)
         val noArgVoid = keyboard.methods.filter { it.parameterTypes.isEmpty() && it.returnType == "V" }
 

@@ -6,23 +6,25 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 
-private const val KEYBOARD_VIEW = "Lcom/google/android/libraries/inputmethod/widgets/SoftKeyboardView;"
 private const val SHIFT_DELETE = "Lapp/nexyr/extension/gboard/ShiftDelete;"
 
 @Suppress("unused")
 val shiftDeletePatch = bytecodePatch(
     name = "Shift + delete deletes a word",
     description = "While Shift is held, the delete key deletes the word before the cursor (or the selected text) " +
-        "instead of one letter, and keeps deleting words while held.",
+        "instead of one letter, and keeps deleting words while held. Shift stays as it was. Can be turned off on the " +
+        "\"nexyr patches\" page in Gboard's settings.",
     default = true,
 ) {
     compatibleWith(COMPATIBILITY_GBOARD)
 
-    dependsOn(gboardExtensionPatch)
+    dependsOn(gboardExtensionPatch, settingsPatch)
 
     execute {
+        setConstant(SHIFT_DELETE, "applied", 1)
+
         // Every touch on the keyboard goes through its view's touch dispatch first.
-        mutableClassDefBy(KEYBOARD_VIEW).methods.singleOrNull {
+        mutableClassDefBy(SOFT_KEYBOARD_VIEW).methods.singleOrNull {
             it.name == "dispatchTouchEvent" && it.implementation != null &&
                 it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;")
         }?.apply {

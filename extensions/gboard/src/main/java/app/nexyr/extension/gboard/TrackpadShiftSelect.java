@@ -62,9 +62,20 @@ public final class TrackpadShiftSelect {
     }
 
     /** Patched at the start of FreeCursorKeyboard's view setup, for its header and body views. */
+    /** 1 once the patch is applied. */
+    static int applied() {
+        return 0;
+    }
+
+    static boolean enabled() {
+        return applied() != 0 && NexyrSettings.getBool(NexyrSettings.SHIFT_SELECT, true);
+    }
+
     public static void onKeyboardView(Object keyboard, View keyboardView) {
         try {
             if (!(keyboard instanceof Host) || keyboardView == null) return;
+            NexyrSettings.from(keyboardView);
+            boolean on = enabled();
             for (Context c = keyboardView.getContext(); c instanceof ContextWrapper; c = ((ContextWrapper) c).getBaseContext()) {
                 if (c instanceof InputMethodService) {
                     service = new WeakReference<>((InputMethodService) c);
@@ -77,9 +88,11 @@ public final class TrackpadShiftSelect {
             for (int i = 0; i < frame.getChildCount(); i++) {
                 View child = frame.getChildAt(i);
                 if (child instanceof ShiftKeyView) {
+                    child.setVisibility(on ? View.VISIBLE : View.GONE);
                     return;
                 }
             }
+            if (!on) return;
             ShiftKeyView shift = new ShiftKeyView(frame.getContext());
             View label = keyboardView.findViewWithTag(LABEL_TAG);
             if (label instanceof android.widget.TextView) {
@@ -125,6 +138,7 @@ public final class TrackpadShiftSelect {
      * see: the same one, a copy without the finger on Shift, or null to skip it.
      */
     public static MotionEvent filterMotionEvent(MotionEvent event) {
+        if (shiftPointerId == -1 && !enabled()) return event;
         try {
             int action = event == null ? -1 : event.getActionMasked();
             boolean logged = action != MotionEvent.ACTION_MOVE;
