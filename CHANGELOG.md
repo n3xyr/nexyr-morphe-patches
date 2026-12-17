@@ -1,3 +1,9 @@
+## [1.8.2](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.1...v1.8.2) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* Keyboard crash on start since the trackpad turns itself on ([9091132](https://github.com/n3xyr/nexyr-morphe-patches/commit/90911328ebf3db76097681c78d107713c7f29665))
+
 ## [1.8.1](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.0...v1.8.1) (2026-12-17)
 
 ### 🐛 Bug Fixes
