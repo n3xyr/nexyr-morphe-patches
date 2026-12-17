@@ -77,6 +77,13 @@ public final class HoldTrackpad {
             used = false;
             controlId = -1;
             Log.d(TAG, "key held: trackpad on another finger");
+            if (out.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // A gesture Gboard never saw end (a keyboard switch midway, as a tap on this key
+                // does) keeps its touch handlers to itself, the trackpad's trigger left out: a
+                // cancel ends it, as no finger is down.
+                MotionEvent cancel = Touches.only(out, holdId, MotionEvent.ACTION_CANCEL);
+                if (cancel != null) Touches.inject(keyboard, cancel);
+            }
             return Touches.remove(out, holdId);
         }
 
@@ -94,6 +101,10 @@ public final class HoldTrackpad {
                 // A tap on the key: Gboard gets it whole.
                 MotionEvent down = Touches.only(out, id, MotionEvent.ACTION_DOWN);
                 if (down != null) Touches.inject(keyboard, down);
+                // The key switched keyboards on its down: the up goes to the one shown now, as a
+                // real one does, else that keyboard waits for the end of the touch.
+                if (Touches.injectToHolder(keyboard, out)) return null;
+                Log.d(TAG, "key tapped: no keyboard holder");
                 return out;
             }
             if (TrackpadTuning.trackpadOpen()) {

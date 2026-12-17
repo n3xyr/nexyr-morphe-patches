@@ -23,6 +23,29 @@ final class Touches {
         }
     }
 
+    /**
+     * Sends event, of view, to the keyboard holder around it, which gives every touch to the
+     * keyboard shown at that time: one a key switched to on its down gets the rest of the touch, as
+     * from the screen. False, and nothing sent, without that holder.
+     */
+    static boolean injectToHolder(View view, MotionEvent event) {
+        if (!(view.getParent() instanceof View)) return false;
+        final View holder = (View) view.getParent();
+        if (!holder.getClass().getName().endsWith("KeyboardViewHolder")) return false;
+        final MotionEvent inHolder = MotionEvent.obtain(event);
+        inHolder.offsetLocation(view.getLeft() - holder.getScrollX(), view.getTop() - holder.getScrollY());
+        // After the work the switch left for later (the new keyboard, made the first time, gets
+        // the touch so far then), as a real touch comes after it.
+        holder.post(() -> {
+            try {
+                inject(holder, inHolder);
+            } finally {
+                inHolder.recycle();
+            }
+        });
+        return true;
+    }
+
     /** The id name of the key under the screen point, among names, or null. */
     static String keyAt(View keyboard, float rawX, float rawY, String... names) {
         for (String name : names) {
