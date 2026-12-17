@@ -27,10 +27,17 @@ public final class TrackpadTuning {
         return 100;
     }
 
-    /** Extra speed when the finger moves fast, in percent of Gboard's. */
-    private static int accelerationPercent() {
-        return 100;
+    /**
+     * 1: the cursor follows the finger: same speed whatever the finger's, no movement lost between
+     * steps, diagonal moves kept, no snapping at word ends, a thin edge area.
+     */
+    private static int linear() {
+        return 0;
     }
+
+    /** Finger travel for one cursor step, in pixels, as the factory gave it (0: not known yet). */
+    private static float stepPxX;
+    private static float stepPxY;
 
     /**
      * Finger travel, in mm, that opens the trackpad from a swipe on the space bar (or delete, arrows),
@@ -65,28 +72,73 @@ public final class TrackpadTuning {
     /** Patched at the start of Gboard's factory for double flags. */
     public static double doubleFlag(String name, double value) {
         if (name == null || !name.startsWith("free_cursor_")) return value;
+        boolean linear = linear() != 0;
         switch (name) {
             case "free_cursor_horizontal_distance_mm_per_step":
-            case "free_cursor_vertical_distance_mm_per_step": {
-                int speed = speedPercent();
-                return speed > 0 ? value * 100.0 / speed : value;
-            }
-            case "free_cursor_advanced_max_speed_factor":
-                // 1: no acceleration.
-                return 1.0 + (value - 1.0) * accelerationPercent() / 100.0;
+            case "free_cursor_vertical_distance_mm_per_step":
+                value = perStep(value);
+                if (name.startsWith("free_cursor_horizontal")) stepPxX = mmToPx(value);
+                else stepPxY = mmToPx(value);
+                return value;
             case "free_cursor_horizontal_distance_mm_for_first_step":
             case "free_cursor_vertical_distance_mm_for_first_step":
-                return value * startPercent() / 100.0;
+                // Linear: the first step as long as the others, scaled by the start distance.
+                return (linear ? perStep(value) : value) * startPercent() / 100.0;
+            case "free_cursor_advanced_max_speed_factor":
+                return linear ? 1.0 : value; // 1: no acceleration.
+            case "free_cursor_horizontal_move_decay_factor":
+            case "free_cursor_vertical_move_decay_factor":
+                return linear ? 0.0 : value; // 0: movement short of a step is kept, not faded.
+            case "free_cursor_vertical_move_reduction_angle_degrees":
+                return linear ? 0.0 : value; // 0: a diagonal move also moves the cursor up or down.
+            case "free_cursor_screen_edge_area_thickness_mm":
+                return linear ? Math.min(value, 3.0) : value; // The cursor scrolls by itself only at the edge.
             default:
                 return value;
         }
     }
 
+    private static double perStep(double value) {
+        int speed = speedPercent();
+        return speed > 0 ? value * 100.0 / speed : value;
+    }
+
+    private static float mmToPx(double mm) {
+        DisplayMetrics metrics = Resources.getSystem().getDisplayMetrics();
+        return (float) (mm * metrics.xdpi / 25.4);
+    }
+
     /** Patched at the start of Gboard's factory for long flags. */
     public static long longFlag(String name, long value) {
-        if (name == null || !name.startsWith("free_cursor_trigger_maintenance_duration")) return value;
-        // The swipe's waiting time (base, extra per recent tap, extra cap): none when distance decides.
-        return activationDistanceMm() > 0 ? 0 : value;
+        if (name == null || !name.startsWith("free_cursor_")) return value;
+        if (name.startsWith("free_cursor_trigger_maintenance_duration")) {
+            // The swipe's waiting time (base, extra per recent tap, extra cap): none when distance decides.
+            return activationDistanceMm() > 0 ? 0 : value;
+        }
+        if (name.equals("free_cursor_horizontal_snap_count")) {
+            return linear() != 0 ? 0 : value; // 0: no stop at word ends.
+        }
+        return value;
+    }
+
+    /**
+     * Patched where the trackpad moved the cursor by steps along an axis: Gboard drops the finger's
+     * movement left over after these steps. Returns what the next move starts from: that leftover
+     * when linear, else 0 as Gboard does.
+     */
+    public static float leftoverX(float moved, int steps) {
+        return leftover(moved, steps, stepPxX);
+    }
+
+    public static float leftoverY(float moved, int steps) {
+        return leftover(moved, steps, stepPxY);
+    }
+
+    private static float leftover(float moved, int steps, float stepPx) {
+        if (linear() == 0 || stepPx <= 0) return 0f;
+        float left = moved - steps * stepPx;
+        // Never more than one step either way (a step Gboard skipped, at the edge, is not owed).
+        return Math.max(-stepPx, Math.min(stepPx, left));
     }
 
     /**

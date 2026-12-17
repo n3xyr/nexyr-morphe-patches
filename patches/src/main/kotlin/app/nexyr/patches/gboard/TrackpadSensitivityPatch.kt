@@ -1,20 +1,25 @@
 package app.nexyr.patches.gboard
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.intSliderOption
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val TUNING = "Lapp/nexyr/extension/gboard/TrackpadTuning;"
+private const val FREE_CURSOR_HANDLER =
+    "Lcom/google/android/libraries/inputmethod/freecursor/FreeCursorMotionEventHandler;"
 private const val TRIGGER_HANDLER =
     "Lcom/google/android/libraries/inputmethod/freecursor/TriggerFreeCursorMotionEventHandler;"
 private const val POINT_F = "Landroid/graphics/PointF;"
@@ -42,15 +47,18 @@ val trackpadSensitivityPatch = bytecodePatch(
         "Cursor speed in percent of Gboard's (100). Lower moves the cursor less for the same finger movement.",
     )
     val start = intSliderOption(
-        "start", 10, 100, 40, 5,
+        "start", 10, 100, 100, 5,
         "Start distance",
-        "Finger travel before the cursor starts moving, in percent of Gboard's (100).",
+        "Finger travel before the cursor starts moving, in percent of one cursor step (of Gboard's first step " +
+            "when linear movement is off).",
     )
-    val acceleration = intSliderOption(
-        "acceleration", 0, 100, 100, 10,
-        "Acceleration",
-        "How much faster the cursor goes when the finger moves fast, in percent of Gboard's (100: up to 3 times " +
-            "faster). 0: the cursor always follows the finger at the same speed.",
+    val linear = booleanOption(
+        key = "linear",
+        default = true,
+        title = "Linear movement",
+        description = "The cursor follows the finger: the same speed whether the finger moves slowly or fast, no " +
+            "movement lost between two cursor steps, diagonal moves kept, no stop at word ends, and the cursor " +
+            "scrolls by itself only at the very edge of the screen. Off: Gboard's trackpad as it is.",
     )
     val activation = intSliderOption(
         "activationDistance", 0, 10, 3, 1,
@@ -119,9 +127,71 @@ val trackpadSensitivityPatch = bytecodePatch(
         }
         setPercent("speedPercent", speed.value ?: 100)
         setPercent("startPercent", start.value ?: 100)
-        setPercent("accelerationPercent", acceleration.value ?: 100)
+        setPercent("linear", if (linear.value == true) 1 else 0)
         setPercent("activationDistanceMm", activation.value ?: 0)
         setPercent("anyKey", if (anyKey.value == true) 1 else 0)
+
+        // The trackpad's move state: after moving the cursor by steps along an axis, Gboard starts the
+        // next move from 0, dropping the finger's movement left over: the leftover is kept instead.
+        try { run {
+            val moveState = classDefBy { cd ->
+                cd.methods.any { m ->
+                    m.name == "<init>" && m.parameterTypes.map(CharSequence::toString) == listOf(
+                        FREE_CURSOR_HANDLER, "Landroid/view/MotionEvent;", "F", "F", "Z", "Z", "Z", "Z",
+                    )
+                }
+            }
+            val move = mutableClassDefBy(moveState).methods.single {
+                it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/MotionEvent;") &&
+                    it.returnType.startsWith("L") && it.implementation != null
+            }
+            val moveInstructions = move.implementation!!.instructions.toList()
+            fun Instruction.isMove() = opcode == Opcode.MOVE || opcode == Opcode.MOVE_FROM16 || opcode == Opcode.MOVE_16
+            // if-eqz stepsX; move cumX, zero; if-eqz stepsY; move cumY', zero; goto; move cumY', cumY
+            val at = moveInstructions.indices.firstOrNull { i ->
+                i + 5 < moveInstructions.size &&
+                    moveInstructions[i].opcode == Opcode.IF_EQZ && moveInstructions[i + 1].isMove() &&
+                    moveInstructions[i + 2].opcode == Opcode.IF_EQZ && moveInstructions[i + 3].isMove() &&
+                    moveInstructions[i + 4].opcode in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32) && moveInstructions[i + 5].isMove() &&
+                    (moveInstructions[i + 1] as TwoRegisterInstruction).registerB ==
+                    (moveInstructions[i + 3] as TwoRegisterInstruction).registerB &&
+                    (moveInstructions[i + 3] as TwoRegisterInstruction).registerA ==
+                    (moveInstructions[i + 5] as TwoRegisterInstruction).registerA
+            } ?: return@run println("Trackpad sensitivity: leftover movement not found, not kept")
+            val stepsX = (moveInstructions[at] as OneRegisterInstruction).registerA
+            val cumX = (moveInstructions[at + 1] as TwoRegisterInstruction).registerA
+            val stepsY = (moveInstructions[at + 2] as OneRegisterInstruction).registerA
+            val nextY = (moveInstructions[at + 3] as TwoRegisterInstruction).registerA
+            val cumY = (moveInstructions[at + 5] as TwoRegisterInstruction).registerB
+            // Two scratch registers, written again before Gboard reads them.
+            val (a, b) = listOf(7, 8)
+            if (nextY != a || setOf(stepsX, cumX, stepsY, cumY).any { it == a || it == b }) {
+                return@run println("Trackpad sensitivity: leftover registers $stepsX $cumX $stepsY $nextY $cumY, not kept")
+            }
+            move.removeInstruction(at + 3)
+            move.addInstructions(
+                at + 3,
+                """
+                    move/from16 v$a, v$cumY
+                    move/from16 v$b, v$stepsY
+                    invoke-static {v$a, v$b}, $TUNING->leftoverY(FI)F
+                    move-result v$a
+                """,
+            )
+            move.removeInstruction(at + 1)
+            move.addInstructions(
+                at + 1,
+                """
+                    move/from16 v$a, v$cumX
+                    move/from16 v$b, v$stepsX
+                    invoke-static {v$a, v$b}, $TUNING->leftoverX(FI)F
+                    move-result v$a
+                    move/from16 v$cumX, v$a
+                """,
+            )
+        } } catch (e: Exception) {
+            println("Trackpad sensitivity: leftover movement not kept: $e")
+        }
 
         // The swipe trigger (opens the trackpad from a swipe on the space bar, delete or arrows) has two
         // states: idle until a finger goes down on one of those keys, then armed for that finger.
