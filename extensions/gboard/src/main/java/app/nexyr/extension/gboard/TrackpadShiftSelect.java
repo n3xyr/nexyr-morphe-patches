@@ -362,7 +362,7 @@ public final class TrackpadShiftSelect {
      * A copy of event without pointer removedId, as action. For POINTER_DOWN/UP, actionIndex is the
      * index in event of the pointer the action is about.
      */
-    private static MotionEvent without(MotionEvent event, int removedId, int action, int actionIndex) {
+    static MotionEvent without(MotionEvent event, int removedId, int action, int actionIndex) {
         int count = event.getPointerCount();
         int[] kept = new int[count];
         int keptCount = 0;

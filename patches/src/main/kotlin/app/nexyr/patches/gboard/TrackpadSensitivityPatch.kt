@@ -42,12 +42,12 @@ val trackpadSensitivityPatch = bytecodePatch(
     dependsOn(gboardExtensionPatch)
 
     val speed = intSliderOption(
-        "speed", 20, 200, 60, 5,
+        "speed", 20, 200, 45, 5,
         "Cursor speed",
         "Cursor speed in percent of Gboard's (100). Lower moves the cursor less for the same finger movement.",
     )
     val start = intSliderOption(
-        "start", 10, 100, 100, 5,
+        "start", 10, 100, 20, 5,
         "Start distance",
         "Finger travel before the cursor starts moving, in percent of one cursor step (of Gboard's first step " +
             "when linear movement is off).",
@@ -61,14 +61,14 @@ val trackpadSensitivityPatch = bytecodePatch(
             "scrolls by itself only at the very edge of the screen. Off: Gboard's trackpad as it is.",
     )
     val activation = intSliderOption(
-        "activationDistance", 0, 10, 3, 1,
+        "activationDistance", 0, 10, 1, 1,
         "Activation distance",
         "Finger travel in mm on the space bar that opens the trackpad, with no waiting time. " +
             "0 keeps Gboard's rule: the finger has to keep moving for about 150 ms.",
     )
     val anyKey = booleanOption(
         key = "anyKey",
-        default = true,
+        default = false,
         title = "Start from any key",
         description = "A swipe that starts on any key but Shift opens the trackpad, not only one on the space bar, " +
             "the arrows or delete.\n\n" +
