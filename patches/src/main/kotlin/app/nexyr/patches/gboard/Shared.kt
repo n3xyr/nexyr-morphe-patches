@@ -37,7 +37,6 @@ private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
 
 /** A double flag and a long flag of the trackpad: their definitions show Gboard's flag factories. */
 private const val DOUBLE_FLAG = "free_cursor_horizontal_distance_mm_per_step"
-private const val LONG_FLAG = "free_cursor_trigger_maintenance_duration_millisec"
 private const val BOOLEAN_FLAG = "free_cursor"
 
 internal fun Method.literals() = implementation?.instructions
@@ -157,27 +156,27 @@ internal val trackpadCorePatch = bytecodePatch {
             } ?: throw PatchException("Factory of flag $flag not found")
         }
 
-        fun hookFactory(ref: MethodReference, type: String, hook: String) {
-            val params = ref.parameterTypes.map(CharSequence::toString)
-            if (params != listOf("Ljava/lang/String;", type)) {
-                throw PatchException("Unexpected flag factory ${ref.name}$params")
-            }
-            val wide = type == "D" || type == "J"
-            mutableClassDefBy(ref.definingClass).methods.single {
-                it.name == ref.name && it.returnType == ref.returnType &&
-                    it.parameterTypes.map(CharSequence::toString) == params
-            }.addInstructions(
-                0,
-                """
-                    invoke-static/range {p0 .. p${if (wide) 2 else 1}}, $TUNING->$hook(Ljava/lang/String;$type)$type
-                    ${if (wide) "move-result-wide" else "move-result"} p1
-                """,
-            )
-        }
-
-        hookFactory(factoryAfter(BOOLEAN_FLAG), "Z", "boolFlag")
-        hookFactory(factoryAfter(DOUBLE_FLAG), "D", "doubleFlag")
-        hookFactory(factoryAfter(LONG_FLAG), "J", "longFlag")
+        // Turns the trackpad on and tunes it. A flag can be defined at several places (from code, from
+        // a resource), and Gboard refuses different defaults: every definition goes through the flag
+        // manager's registration, which gets the new defaults.
+        val boolFactory = factoryAfter(BOOLEAN_FLAG)
+        val manager = mutableClassDefBy(boolFactory.definingClass).methods.single {
+            it.name == boolFactory.name && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;", "Z")
+        }.implementation!!.instructions.firstNotNullOfOrNull {
+            ((it as? ReferenceInstruction)?.reference as? MethodReference)?.takeIf { m ->
+                it.opcode == Opcode.INVOKE_VIRTUAL || it.opcode == Opcode.INVOKE_VIRTUAL_RANGE
+            }?.definingClass
+        } ?: throw PatchException("Flag manager not found")
+        mutableClassDefBy(manager).methods.filter {
+            it.parameterTypes.map(CharSequence::toString) ==
+                listOf("Ljava/lang/Class;", "Ljava/lang/String;", "Ljava/lang/Object;", "Z") && it.implementation != null
+        }.only("Flag registration").addInstructions(
+            0,
+            """
+                invoke-static/range {p2 .. p3}, $TUNING->flagDefault(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object p3
+            """,
+        )
 
         keepLeftoverMovement()
 

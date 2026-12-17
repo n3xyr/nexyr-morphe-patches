@@ -133,14 +133,25 @@ public final class TrackpadTuning {
         }
     }
 
-    /** Patched at the start of Gboard's factory for boolean flags: the trackpad and its lock mode on. */
-    public static boolean boolFlag(String name, boolean value) {
-        if ("free_cursor".equals(name) || "free_cursor_lock_mode".equals(name)) return true;
+    /**
+     * Patched at the start of Gboard's flag registration, which every definition of a flag goes
+     * through: the trackpad and its lock mode on by default.
+     */
+    public static Object flagDefault(String name, Object value) {
+        if (name == null || !name.startsWith("free_cursor")) return value;
+        try {
+            if (value instanceof Boolean) {
+                return "free_cursor".equals(name) || "free_cursor_lock_mode".equals(name) ? Boolean.TRUE : value;
+            }
+            if (value instanceof Double) return doubleFlag(name, (Double) value);
+            if (value instanceof Long) return longFlag(name, (Long) value);
+        } catch (Throwable ignored) {
+        }
         return value;
     }
 
-    /** Patched at the start of Gboard's factory for double flags. */
-    public static double doubleFlag(String name, double value) {
+    /** A double flag's default, tuned. */
+    static double doubleFlag(String name, double value) {
         if (name == null || !name.startsWith("free_cursor_")) return value;
         boolean linear = linear();
         switch (name) {
@@ -178,8 +189,8 @@ public final class TrackpadTuning {
         return (float) (mm * metrics.xdpi / 25.4);
     }
 
-    /** Patched at the start of Gboard's factory for long flags. */
-    public static long longFlag(String name, long value) {
+    /** A long flag's default, tuned. */
+    static long longFlag(String name, long value) {
         if (name == null || !name.startsWith("free_cursor_")) return value;
         if (name.startsWith("free_cursor_trigger_maintenance_duration")) {
             // The swipe's waiting time (base, extra per recent tap, extra cap): none when distance decides.
