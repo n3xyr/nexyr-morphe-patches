@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "1.8.4",
+  "version": "1.9.0",
   "patches": [
     {
       "name": "Shift + delete deletes a word",
@@ -151,7 +151,7 @@
         {
           "key": "holdSymbols",
           "title": "Trackpad while ?123 is held",
-          "description": "Hold ?123 (ABC on the symbols keyboard): another finger moves the cursor. Lifting that finger keeps the trackpad open; lifting ?123 closes it. A tap on ?123 still switches keyboards.",
+          "description": "Hold ?123 (ABC on the symbols keyboard): another finger moves the cursor. Lifting that finger keeps the trackpad open; lifting ?123 closes it. Sliding the ?123 finger up onto Shift selects text. A tap on ?123 still switches keyboards.",
           "required": false,
           "type": "kotlin.Boolean",
           "default": true,

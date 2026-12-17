@@ -1,3 +1,9 @@
+## [1.9.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.4...v1.9.0) (2026-12-17)
+
+### ✨ New Features
+
+* Select text by sliding the held ?123 or ABC finger onto Shift ([776d5a5](https://github.com/n3xyr/nexyr-morphe-patches/commit/776d5a5cc325e72aec45b3d453ecc279ed4819a2))
+
 ## [1.8.4](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.3...v1.8.4) (2026-12-17)
 
 ### 🐛 Bug Fixes
