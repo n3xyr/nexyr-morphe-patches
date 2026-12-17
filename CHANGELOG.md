@@ -1,3 +1,9 @@
+## [1.8.3](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.2...v1.8.3) (2026-12-17)
+
+### 🐛 Bug Fixes
+
+* Keyboard crash on start, at the flag's default setter ([2d0d266](https://github.com/n3xyr/nexyr-morphe-patches/commit/2d0d26673f69b306798d70f7cba34d8468d8dcff))
+
 ## [1.8.2](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.8.1...v1.8.2) (2026-12-17)
 
 ### 🐛 Bug Fixes
