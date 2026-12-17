@@ -1,3 +1,9 @@
+## [1.7.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.6.0...v1.7.0) (2026-12-17)
+
+### ✨ New Features
+
+* Shift + delete deletes a word, and new trackpad defaults ([4f8d9be](https://github.com/n3xyr/nexyr-morphe-patches/commit/4f8d9be3f0e73f7735212ea950295b4bab272939))
+
 ## [1.6.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.5.0...v1.6.0) (2026-12-17)
 
 ### ✨ New Features
