@@ -1,3 +1,9 @@
+## [1.6.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.5.0...v1.6.0) (2026-12-17)
+
+### ✨ New Features
+
+* Linear trackpad movement ([61c4835](https://github.com/n3xyr/nexyr-morphe-patches/commit/61c4835807f29b80e1e2c76529e73df480f7a136))
+
 ## [1.5.0](https://github.com/n3xyr/nexyr-morphe-patches/compare/v1.4.0...v1.5.0) (2026-12-16)
 
 ### ✨ New Features
